@@ -29,12 +29,89 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
                 "password", "Secret@123",
                 "mobileNumber", "9876543210",
                 "role", "ADMIN"))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.token").doesNotExist())
                 .andExpect(jsonPath("$.timestamp", notNullValue())));
-
-        assertThat(node.at("/data/role").asText()).isEqualTo("CUSTOMER");
         assertThat(node.toString()).doesNotContain("Secret@123").doesNotContainIgnoringCase("\"password\"");
+
+        JsonNode verified = body(send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", TEST_OTP))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.token", notNullValue()))
+                .andExpect(jsonPath("$.data.emailVerified").value(true))
+                .andExpect(jsonPath("$.data.phoneVerified").value(true)));
+
+        assertThat(verified.at("/data/role").asText()).isEqualTo("CUSTOMER");
+        assertThat(verified.toString()).doesNotContain("Secret@123").doesNotContainIgnoringCase("\"password\"");
+    }
+
+    @Test
+    void signUpIsNotCreatedUntilOtpIsVerified() throws Exception {
+        String email = unique("pending") + "@example.com";
+        send(post("/api/auth/register"), null, Map.of(
+                "fullName", "Pending", "email", email, "password", "Secret@123", "mobileNumber", "9876543210"))
+                .andExpect(status().isAccepted());
+
+        // No account exists yet, so login fails like any unknown email.
+        send(post("/api/auth/login"), null, Map.of("email", email, "password", "Secret@123"))
+                .andExpect(status().isUnauthorized());
+
+        send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", "000000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorType").value("INVALID_OTP"));
+
+        send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", TEST_OTP))
+                .andExpect(status().isCreated());
+
+        send(post("/api/auth/login"), null, Map.of("email", email, "password", "Secret@123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.emailVerified").value(true));
+    }
+
+    @Test
+    void verifyingUnknownSignUpIsRejected() throws Exception {
+        send(post("/api/auth/register/verify"), null, Map.of("email", unique("ghost") + "@example.com", "otpCode", TEST_OTP))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorType").value("REGISTRATION_NOT_FOUND"));
+    }
+
+    @Test
+    void existingUnverifiedAccountCanLoginAndVerifyAfterwards() throws Exception {
+        // Admin-created accounts start unverified, like accounts that predate verification.
+        String email = unique("legacy") + "@insurance.com";
+        send(post("/api/admin/users/agents"), adminToken(), Map.of(
+                "fullName", "Legacy Agent", "email", email, "password", "Agent@1234", "mobileNumber", "9876500001"))
+                .andExpect(status().isCreated());
+
+        JsonNode login = body(send(post("/api/auth/login"), null, Map.of("email", email, "password", "Agent@1234"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token", notNullValue()))
+                .andExpect(jsonPath("$.data.emailVerified").value(false))
+                .andExpect(jsonPath("$.data.phoneVerified").value(false)));
+        String token = login.at("/data/token").asText();
+
+        send(post("/api/auth/verification/send-otp"), token, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value(email));
+
+        send(post("/api/auth/verification/verify-otp"), token, Map.of("otpCode", TEST_OTP))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.emailVerified").value(true))
+                .andExpect(jsonPath("$.data.phoneVerified").value(true));
+
+        send(post("/api/auth/login"), null, Map.of("email", email, "password", "Agent@1234"))
+                .andExpect(jsonPath("$.data.emailVerified").value(true));
+
+        send(post("/api/auth/verification/send-otp"), token, null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorType").value("ALREADY_VERIFIED"));
+    }
+
+    @Test
+    void accountVerificationRequiresSignIn() throws Exception {
+        send(post("/api/auth/verification/send-otp"), null, null).andExpect(status().isUnauthorized());
+        send(post("/api/auth/verification/verify-otp"), null, Map.of("otpCode", TEST_OTP))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

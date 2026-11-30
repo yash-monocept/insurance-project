@@ -8,6 +8,8 @@ public record AuthResponse(
         String fullName,
         String mobileNumber,
         Boolean active,
+        Boolean emailVerified,
+        Boolean phoneVerified,
         Long expiryTime
 ) {
 }

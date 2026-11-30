@@ -44,6 +44,18 @@ public class User {
     @Column(name = "active", nullable = false)
     private Boolean active = true;
 
+    @Column(name = "email_verified", nullable = false)
+    private Boolean emailVerified = false;
+
+    @Column(name = "phone_verified", nullable = false)
+    private Boolean phoneVerified = false;
+
+    @Column(name = "otp_code", length = 10)
+    private String otpCode;
+
+    @Column(name = "otp_expiry")
+    private LocalDateTime otpExpiry;
+
     @Column(name = "created_date", nullable = false, updatable = false)
     private LocalDateTime createdDate;
 
@@ -61,7 +73,8 @@ public class User {
     }
 
     public User(Long id, String fullName, String email, String password, String mobileNumber,
-                Role role, Boolean active, LocalDateTime createdDate, LocalDateTime updatedDate) {
+                Role role, Boolean active, Boolean emailVerified, Boolean phoneVerified,
+                String otpCode, LocalDateTime otpExpiry, LocalDateTime createdDate, LocalDateTime updatedDate) {
         this.id = id;
         this.fullName = fullName;
         this.email = email;
@@ -69,6 +82,10 @@ public class User {
         this.mobileNumber = mobileNumber;
         this.role = role;
         this.active = active;
+        this.emailVerified = emailVerified;
+        this.phoneVerified = phoneVerified;
+        this.otpCode = otpCode;
+        this.otpExpiry = otpExpiry;
         this.createdDate = createdDate;
         this.updatedDate = updatedDate;
     }
@@ -87,6 +104,14 @@ public class User {
     public void setRole(Role role) { this.role = role; }
     public Boolean getActive() { return active; }
     public void setActive(Boolean active) { this.active = active; }
+    public Boolean getEmailVerified() { return emailVerified; }
+    public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
+    public Boolean getPhoneVerified() { return phoneVerified; }
+    public void setPhoneVerified(Boolean phoneVerified) { this.phoneVerified = phoneVerified; }
+    public String getOtpCode() { return otpCode; }
+    public void setOtpCode(String otpCode) { this.otpCode = otpCode; }
+    public LocalDateTime getOtpExpiry() { return otpExpiry; }
+    public void setOtpExpiry(LocalDateTime otpExpiry) { this.otpExpiry = otpExpiry; }
     public LocalDateTime getCreatedDate() { return createdDate; }
     public void setCreatedDate(LocalDateTime createdDate) { this.createdDate = createdDate; }
     public LocalDateTime getUpdatedDate() { return updatedDate; }

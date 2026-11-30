@@ -7,11 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
 import { getMyProfile, updateCustomerProfile } from "@/services/api"
-import { Edit2 } from "lucide-react"
+import { Edit2, CheckCircle } from "lucide-react"
+import { useAuth } from "@/context/AuthContext"
 
 export default function CustomerProfile() {
   const { toast } = useToast()
+  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [form, setForm] = useState({ dateOfBirth: "", address: "", city: "", state: "", pinCode: "", nomineeName: "", nomineeRelation: "" })
   const [editing, setEditing] = useState(false)
@@ -82,8 +85,18 @@ export default function CustomerProfile() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               { label: "Full Name", value: data?.fullName ?? "-" },
-              { label: "Email", value: data?.email ?? "-" },
-              { label: "Mobile", value: data?.mobileNumber ?? "-" },
+              {
+                label: "Email",
+                value: data?.email ?? "-",
+                verified: data?.emailVerified,
+                type: "email",
+              },
+              {
+                label: "Mobile",
+                value: data?.mobileNumber ?? "-",
+                verified: data?.phoneVerified,
+                type: "phone",
+              },
               { label: "Date of Birth", value: data?.dateOfBirth ?? "-" },
               { label: "Address", value: data?.address ?? "-" },
               { label: "City", value: data?.city ?? "-" },
@@ -94,8 +107,22 @@ export default function CustomerProfile() {
             ].map((item, i) => (
               <Card key={i}>
                 <CardContent className="p-3">
-                  <div className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">{item.label}</div>
-                  <div className="text-sm font-medium">{item.value}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    {item.label}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="text-sm font-medium">{item.value}</div>
+                    {item.verified && (
+                      <Badge variant="default" className="text-xs px-2 py-1">
+                        <CheckCircle size={12} className="mr-1" /> Verified
+                      </Badge>
+                    )}
+                    {!item.verified && item.type && (
+                      <Badge variant="destructive" className="text-xs px-2 py-1">
+                        Unverified
+                      </Badge>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}

@@ -19,13 +19,16 @@ public class CustomerResponse {
     private String nomineeRelation;
     private LocalDateTime createdDate;
     private LocalDateTime updatedDate;
+    private Boolean emailVerified;
+    private Boolean phoneVerified;
 
     public CustomerResponse() {
     }
 
     public CustomerResponse(Long id, String fullName, String email, String mobileNumber, LocalDate dateOfBirth,
                             String address, String city, String state, String pinCode, String nomineeName,
-                            String nomineeRelation, LocalDateTime createdDate, LocalDateTime updatedDate) {
+                            String nomineeRelation, LocalDateTime createdDate, LocalDateTime updatedDate,
+                            Boolean emailVerified, Boolean phoneVerified) {
         this.id = id;
         this.fullName = fullName;
         this.email = email;
@@ -39,6 +42,8 @@ public class CustomerResponse {
         this.nomineeRelation = nomineeRelation;
         this.createdDate = createdDate;
         this.updatedDate = updatedDate;
+        this.emailVerified = emailVerified;
+        this.phoneVerified = phoneVerified;
     }
 
     public static CustomerResponse fromEntity(Customer customer) {
@@ -56,6 +61,8 @@ public class CustomerResponse {
         res.nomineeRelation = customer.getNomineeRelation();
         res.createdDate = customer.getCreatedDate();
         res.updatedDate = customer.getUpdatedDate();
+        res.emailVerified = customer.getUser().getEmailVerified();
+        res.phoneVerified = customer.getUser().getPhoneVerified();
         return res;
     }
 
@@ -85,5 +92,9 @@ public class CustomerResponse {
     public void setCreatedDate(LocalDateTime createdDate) { this.createdDate = createdDate; }
     public LocalDateTime getUpdatedDate() { return updatedDate; }
     public void setUpdatedDate(LocalDateTime updatedDate) { this.updatedDate = updatedDate; }
+    public Boolean getEmailVerified() { return emailVerified; }
+    public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
+    public Boolean getPhoneVerified() { return phoneVerified; }
+    public void setPhoneVerified(Boolean phoneVerified) { this.phoneVerified = phoneVerified; }
 }
 

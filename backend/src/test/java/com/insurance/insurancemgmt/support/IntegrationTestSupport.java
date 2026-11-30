@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -14,6 +18,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
+
+import com.insurance.insurancemgmt.authentication.OtpGenerator;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,7 +34,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(IntegrationTestSupport.FixedOtpConfig.class)
 public abstract class IntegrationTestSupport {
+
+    /** Every OTP issued during tests is this code. */
+    protected static final String TEST_OTP = "123456";
+
+    @TestConfiguration
+    static class FixedOtpConfig {
+        @Bean
+        @Primary
+        OtpGenerator fixedOtpGenerator() {
+            return () -> TEST_OTP;
+        }
+    }
 
     protected static final String ADMIN_EMAIL = "admin@insurance.com";
     protected static final String ADMIN_PASSWORD = "Admin@123";
@@ -78,7 +97,7 @@ public abstract class IntegrationTestSupport {
         return login(AGENT_EMAIL, AGENT_PASSWORD);
     }
 
-    /** Registers a new customer and returns their email. */
+    /** Registers a new customer (sign-up + OTP verification) and returns their email. */
     protected String registerCustomer() throws Exception {
         String email = unique("cust") + "@example.com";
         send(post("/api/auth/register"), null, Map.of(
@@ -86,6 +105,8 @@ public abstract class IntegrationTestSupport {
                 "email", email,
                 "password", CUSTOMER_PASSWORD,
                 "mobileNumber", "9876543210"))
+                .andExpect(status().isAccepted());
+        send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", TEST_OTP))
                 .andExpect(status().isCreated());
         return email;
     }

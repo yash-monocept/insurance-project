@@ -52,7 +52,21 @@ export interface AuthResponse {
   fullName?: string
   mobileNumber?: string
   active?: boolean
+  emailVerified?: boolean
+  phoneVerified?: boolean
   expiryTime: number
+}
+
+export interface OtpVerifyRequest {
+  email: string
+  otpCode: string
+}
+
+export interface OtpSentResponse {
+  email: string
+  mobileNumber: string
+  message: string
+  otpExpiryMinutes: number
 }
 
 export interface CustomerRequest {
@@ -77,6 +91,8 @@ export interface CustomerResponse {
   pinCode?: string
   nomineeName?: string
   nomineeRelation?: string
+  emailVerified?: boolean
+  phoneVerified?: boolean
   createdDate: string
   updatedDate: string
 }
@@ -256,8 +272,22 @@ export interface ClaimDocumentResponse {
 export const authLogin = (data: LoginRequest) =>
   api.post<{ data: AuthResponse }>("/auth/login", data)
 
+// Sign-up is two steps: /register sends an OTP, /register/verify creates the account.
 export const authRegister = (data: RegisterRequest) =>
-  api.post<{ data: AuthResponse }>("/auth/register", data)
+  api.post<{ data: OtpSentResponse }>("/auth/register", data)
+
+export const authVerifyRegistration = (data: OtpVerifyRequest) =>
+  api.post<{ data: AuthResponse }>("/auth/register/verify", data)
+
+export const authResendRegistrationOtp = (email: string) =>
+  api.post<{ data: OtpSentResponse }>("/auth/register/resend-otp", { email })
+
+// Signed-in users whose account predates verification.
+export const authSendAccountOtp = () =>
+  api.post<{ data: OtpSentResponse }>("/auth/verification/send-otp")
+
+export const authVerifyAccount = (otpCode: string) =>
+  api.post<{ data: AuthResponse }>("/auth/verification/verify-otp", { otpCode })
 
 // ---------- Users ----------
 export const getUsers = (params: any) =>

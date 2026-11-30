@@ -11,16 +11,18 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "react-router-dom"
+import type { RegisterRequest } from "@/services/api"
 
 const schema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   email: z.string().email("Invalid email"),
+  // Must match RegisterRequest validation on the backend.
   password: z.string().min(8, "Password must be at least 8 characters"),
   mobileNumber: z.string().regex(/^[0-9+\- ]{7,20}$/, "Enter a valid mobile number"),
 })
 
 export default function Register() {
-  const { register, isLoading } = useAuth()
+  const { register } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
 
@@ -31,14 +33,10 @@ export default function Register() {
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
-      await register({
-        fullName: data.fullName ?? "",
-        email: data.email ?? "",
-        password: data.password ?? "",
-        mobileNumber: data.mobileNumber ?? "",
-      })
-      toast({ title: "Account created", description: "Welcome! You are now signed in." })
-      navigate("/customer/dashboard")
+      await register(data as RegisterRequest)
+      // Nothing is created yet: the account only exists once the OTP is verified.
+      toast({ title: "Verify your details", description: "We sent a 6-digit code to your email and phone." })
+      navigate("/register/verify")
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -59,24 +57,38 @@ export default function Register() {
           <div className="space-y-2">
             <Label htmlFor="fullName">Full Name</Label>
             <Input id="fullName" placeholder="John Doe" {...form.register("fullName")} />
+            {form.formState.errors.fullName && (
+              <p className="text-sm text-destructive">{form.formState.errors.fullName.message}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" type="email" placeholder="you@example.com" {...form.register("email")} />
+            {form.formState.errors.email && (
+              <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="mobileNumber">Mobile Number</Label>
             <Input id="mobileNumber" placeholder="+1-555-0000" {...form.register("mobileNumber")} />
+            {form.formState.errors.mobileNumber && (
+              <p className="text-sm text-destructive">{form.formState.errors.mobileNumber.message}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" minLength={8} {...form.register("password")} />
+            <Input id="password" type="password" {...form.register("password")} />
+            {form.formState.errors.password && (
+              <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+            )}
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Public registration creates a CUSTOMER account only.
-          </p>
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? "Creating..." : "Create account"}
+          <div className="bg-blue-50 dark:bg-blue-950/40 rounded-lg p-3">
+            <p className="text-sm text-blue-900 dark:text-blue-200">
+              We'll send a one-time code to your email and phone. Your account is created once you verify it.
+            </p>
+          </div>
+          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Sending code..." : "Continue"}
           </Button>
         </form>
       </CardContent>

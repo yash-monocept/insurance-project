@@ -6,6 +6,10 @@ import { apiResponse } from "@/test/utils"
 vi.mock("@/services/api", () => ({
   authLogin: vi.fn(),
   authRegister: vi.fn(),
+  authVerifyRegistration: vi.fn(),
+  authResendRegistrationOtp: vi.fn(),
+  authSendAccountOtp: vi.fn(),
+  authVerifyAccount: vi.fn(),
 }))
 
 const session = {
@@ -28,7 +32,10 @@ async function loadAuth() {
 }
 
 describe("AuthContext", () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
 
   it("starts logged out with no stored session", async () => {
     const { result } = await loadAuth()
@@ -79,6 +86,70 @@ describe("AuthContext", () => {
 
     expect(result.current.isAuthenticated).toBe(false)
     expect(localStorage.getItem("token")).toBeNull()
+  })
+
+  it("signs in an unverified (pre-existing) account and reports it as unverified", async () => {
+    const { api, result } = await loadAuth()
+    api.authLogin.mockResolvedValue(apiResponse({ ...session, emailVerified: false, phoneVerified: false }))
+
+    await act(() => result.current.login("alice@example.com", "Secret@123"))
+
+    expect(result.current.isAuthenticated).toBe(true)
+    expect(result.current.isVerified).toBe(false)
+    expect(result.current.promptVerification).toBe(true)
+
+    act(() => result.current.clearVerificationPrompt())
+    expect(result.current.promptVerification).toBe(false)
+  })
+
+  it("does not prompt verified accounts after login", async () => {
+    const { api, result } = await loadAuth()
+    api.authLogin.mockResolvedValue(apiResponse({ ...session, emailVerified: true, phoneVerified: true }))
+
+    await act(() => result.current.login("alice@example.com", "Secret@123"))
+
+    expect(result.current.isVerified).toBe(true)
+    expect(result.current.promptVerification).toBe(false)
+  })
+
+  it("does not sign in on register; only after the sign-up OTP is verified", async () => {
+    const { api, result } = await loadAuth()
+    api.authRegister.mockResolvedValue(apiResponse({
+      email: "bob@example.com", mobileNumber: "9876543210", message: "sent", otpExpiryMinutes: 10,
+    }))
+    api.authVerifyRegistration.mockResolvedValue(apiResponse({
+      ...session, email: "bob@example.com", emailVerified: true, phoneVerified: true,
+    }))
+
+    await act(() => result.current.register({
+      fullName: "Bob", email: "bob@example.com", password: "Secret@123", mobileNumber: "9876543210",
+    }))
+
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.pendingRegistration).toEqual({ email: "bob@example.com", mobileNumber: "9876543210" })
+
+    await act(() => result.current.verifyRegistration("123456"))
+
+    expect(api.authVerifyRegistration).toHaveBeenCalledWith({ email: "bob@example.com", otpCode: "123456" })
+    expect(result.current.isAuthenticated).toBe(true)
+    expect(result.current.isVerified).toBe(true)
+    expect(result.current.pendingRegistration).toBeNull()
+  })
+
+  it("marks an existing account verified after the account OTP is accepted", async () => {
+    localStorage.setItem("token", session.token)
+    localStorage.setItem("user", JSON.stringify({ ...session, emailVerified: false, phoneVerified: false }))
+    const { api, result } = await loadAuth()
+    api.authVerifyAccount.mockResolvedValue(apiResponse({
+      ...session, token: "fresh-token", emailVerified: true, phoneVerified: true,
+    }))
+
+    expect(result.current.isVerified).toBe(false)
+    await act(() => result.current.verifyAccount("123456"))
+
+    expect(api.authVerifyAccount).toHaveBeenCalledWith("123456")
+    expect(result.current.isVerified).toBe(true)
+    expect(localStorage.getItem("token")).toBe("fresh-token")
   })
 
   it("clears everything on logout", async () => {

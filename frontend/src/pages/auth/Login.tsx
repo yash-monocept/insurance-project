@@ -18,7 +18,7 @@ const schema = z.object({
 })
 
 export default function Login() {
-  const { login, isLoading } = useAuth()
+  const { login } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
 
@@ -29,9 +29,15 @@ export default function Login() {
 
   const onSubmit = async (data: { email: string; password: string }) => {
     try {
-      await login(data.email, data.password)
-      toast({ title: "Logged in", description: "Welcome back!" })
-      navigate("/")
+      const session = await login(data.email, data.password)
+      if (session.emailVerified && session.phoneVerified) {
+        toast({ title: "Logged in", description: "Welcome back!" })
+        navigate("/")
+      } else {
+        // Accounts created before verification existed: signed in, then asked to verify.
+        toast({ title: "Logged in", description: "Please verify your email and mobile number." })
+        navigate("/verify-account")
+      }
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -74,8 +80,8 @@ export default function Login() {
               <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
             )}
           </div>
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? "Signing in..." : "Sign in"}
+          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Signing in..." : "Sign in"}
           </Button>
         </form>
       </CardContent>

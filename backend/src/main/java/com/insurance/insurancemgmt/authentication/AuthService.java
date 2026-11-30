@@ -1,6 +1,8 @@
 package com.insurance.insurancemgmt.authentication;
 
 import com.insurance.insurancemgmt.authentication.dto.LoginRequest;
+import com.insurance.insurancemgmt.authentication.dto.OtpSentResponse;
+import com.insurance.insurancemgmt.authentication.dto.OtpVerifyRequest;
 import com.insurance.insurancemgmt.authentication.dto.RegisterRequest;
 import com.insurance.insurancemgmt.common.dto.AuthResponse;
 import com.insurance.insurancemgmt.common.exception.BusinessException;
@@ -20,43 +22,92 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Service
 @Transactional
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    /** How long a sign-up waits for its OTP before the details are forgotten. */
+    private static final int PENDING_REGISTRATION_MINUTES = 30;
+
+    /**
+     * Sign-ups that have not been confirmed with an OTP yet. No user row exists
+     * until the code is verified, so unverified sign-ups can never log in.
+     * Password is already hashed.
+     */
+    private record PendingRegistration(String fullName, String email, String passwordHash,
+                                       String mobileNumber, LocalDateTime createdAt) {}
+
+    private final ConcurrentHashMap<String, PendingRegistration> pendingRegistrations = new ConcurrentHashMap<>();
+
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
+    private final OtpService otpService;
 
     public AuthService(UserRepository userRepository,
                        CustomerRepository customerRepository,
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager,
-                       JwtUtil jwtUtil) {
+                       JwtUtil jwtUtil,
+                       OtpService otpService) {
         this.userRepository = userRepository;
         this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
+        this.otpService = otpService;
     }
 
-    public AuthResponse register(RegisterRequest request) {
+    // ---------------------------------------------------------------- sign-up
+
+    /** Step 1 of sign-up: validate, remember the details, and send an OTP. */
+    public OtpSentResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new DuplicateResourceException("Email already registered: " + request.email());
         }
+        purgeStalePendingRegistrations();
+
+        // Starting over (e.g. a typo in the mobile number) replaces the earlier attempt.
+        otpService.discard(OtpService.Purpose.REGISTRATION, request.email());
+        pendingRegistrations.put(pendingKey(request.email()), new PendingRegistration(
+                request.fullName(),
+                request.email(),
+                passwordEncoder.encode(request.password()),
+                request.mobileNumber(),
+                LocalDateTime.now()));
+
+        log.info("Registration pending OTP verification: email={}", request.email());
+        return otpService.generateAndSend(OtpService.Purpose.REGISTRATION, request.email(), request.mobileNumber());
+    }
+
+    /** Step 2 of sign-up: check the OTP, then create the (already verified) account. */
+    public AuthResponse verifyRegistration(OtpVerifyRequest request) {
+        PendingRegistration pending = findPending(request.email());
+
+        otpService.verify(OtpService.Purpose.REGISTRATION, request.email(), request.otpCode());
+
+        // Someone may have claimed the email while this sign-up was waiting.
+        if (userRepository.existsByEmail(pending.email())) {
+            pendingRegistrations.remove(pendingKey(request.email()));
+            throw new DuplicateResourceException("Email already registered: " + pending.email());
+        }
 
         User user = new User();
-        user.setFullName(request.fullName());
-        user.setEmail(request.email());
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user.setMobileNumber(request.mobileNumber());
+        user.setFullName(pending.fullName());
+        user.setEmail(pending.email());
+        user.setPassword(pending.passwordHash());
+        user.setMobileNumber(pending.mobileNumber());
         user.setRole(User.Role.CUSTOMER);
         user.setActive(true);
-
+        user.setEmailVerified(true);
+        user.setPhoneVerified(true);
         user = userRepository.save(user);
 
         // Every customer account needs a matching profile row, otherwise all
@@ -65,10 +116,23 @@ public class AuthService {
         customer.setUser(user);
         customerRepository.save(customer);
 
-        log.info("Customer registered: email={}", user.getEmail());
+        pendingRegistrations.remove(pendingKey(request.email()));
+        log.info("Customer registered and verified: email={}", user.getEmail());
         return generateAuthResponse(user);
     }
 
+    public OtpSentResponse resendRegistrationOtp(String email) {
+        PendingRegistration pending = findPending(email);
+        return otpService.generateAndSend(OtpService.Purpose.REGISTRATION, pending.email(), pending.mobileNumber());
+    }
+
+    // ---------------------------------------------------------------- login
+
+    /**
+     * Login never blocks on verification, so accounts created before
+     * verification existed keep working. The response carries the verified
+     * flags and the client prompts unverified users to verify.
+     */
     public AuthResponse login(LoginRequest request) {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password())
@@ -82,8 +146,69 @@ public class AuthService {
                     "Account is inactive. Please contact admin.", "INACTIVE_USER", 401);
         }
 
-        log.info("Login successful: email={} role={}", user.getEmail(), user.getRole());
+        log.info("Login successful: email={} role={} verified={}",
+                user.getEmail(), user.getRole(), isVerified(user));
         return generateAuthResponse(user);
+    }
+
+    // ---------------------------------------------------------------- existing accounts
+
+    /** Sends an OTP to the signed-in user's email and mobile number on file. */
+    public OtpSentResponse sendAccountVerificationOtp(String email) {
+        User user = currentUser(email);
+        if (isVerified(user)) {
+            throw new BusinessException("Account is already verified", "ALREADY_VERIFIED", 400);
+        }
+        return otpService.generateAndSend(OtpService.Purpose.ACCOUNT_VERIFICATION,
+                user.getEmail(), user.getMobileNumber());
+    }
+
+    /** Marks the signed-in user's email and mobile as verified. */
+    public AuthResponse verifyAccount(String email, String otpCode) {
+        User user = currentUser(email);
+        if (isVerified(user)) {
+            throw new BusinessException("Account is already verified", "ALREADY_VERIFIED", 400);
+        }
+
+        otpService.verify(OtpService.Purpose.ACCOUNT_VERIFICATION, user.getEmail(), otpCode);
+
+        user.setEmailVerified(true);
+        user.setPhoneVerified(true);
+        user = userRepository.save(user);
+        log.info("Existing account verified: email={}", user.getEmail());
+        return generateAuthResponse(user);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private User currentUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private static boolean isVerified(User user) {
+        return Boolean.TRUE.equals(user.getEmailVerified()) && Boolean.TRUE.equals(user.getPhoneVerified());
+    }
+
+    private PendingRegistration findPending(String email) {
+        PendingRegistration pending = pendingRegistrations.get(pendingKey(email));
+        if (pending == null
+                || pending.createdAt().plusMinutes(PENDING_REGISTRATION_MINUTES).isBefore(LocalDateTime.now())) {
+            pendingRegistrations.remove(pendingKey(email));
+            throw new BusinessException(
+                    "No pending sign-up found for this email, or it has expired. Please register again.",
+                    "REGISTRATION_NOT_FOUND", 400);
+        }
+        return pending;
+    }
+
+    private void purgeStalePendingRegistrations() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(PENDING_REGISTRATION_MINUTES);
+        pendingRegistrations.values().removeIf(p -> p.createdAt().isBefore(cutoff));
+    }
+
+    private static String pendingKey(String email) {
+        return email.toLowerCase();
     }
 
     private AuthResponse generateAuthResponse(User user) {
@@ -97,6 +222,8 @@ public class AuthService {
                 user.getFullName(),
                 user.getMobileNumber(),
                 user.getActive(),
+                Boolean.TRUE.equals(user.getEmailVerified()),
+                Boolean.TRUE.equals(user.getPhoneVerified()),
                 System.currentTimeMillis() + jwtUtil.getExpirationMs()
         );
     }
