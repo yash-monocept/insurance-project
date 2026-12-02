@@ -23,7 +23,7 @@ class JwtUtilTest {
     private final JwtUtil jwtUtil = new JwtUtil(SECRET, 60_000);
 
     private UserPrincipal principal(String email, User.Role role) {
-        return new UserPrincipal(42L, email, "$2a$10$hashedpassword", role, true);
+        return new UserPrincipal(42L, email, "$2a$10$hashedpassword", role, true, true, true);
     }
 
     @Test

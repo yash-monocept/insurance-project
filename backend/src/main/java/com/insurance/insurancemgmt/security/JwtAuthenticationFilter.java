@@ -71,6 +71,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            // Tokens for accounts that never finished email/phone verification
+            // must not unlock any service. Login re-issues one only after
+            // verification, so such a token can only be stale.
+            if (userDetails instanceof UserPrincipal principal && !principal.isFullyVerified()) {
+                request.setAttribute(JWT_ERROR_ATTRIBUTE,
+                        "Account verification required. Sign in and verify your email and mobile number.");
+                filterChain.doFilter(request, response);
+                return;
+            }
+
             try {
                 if (jwtUtil.validateToken(jwt, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

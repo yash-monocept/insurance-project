@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from "react"
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react"
 import {
   authLogin,
   authRegister,
@@ -26,21 +26,18 @@ interface AuthContextType {
   /** True when the signed-in user has verified both email and mobile. */
   isVerified: boolean
   pendingRegistration: PendingRegistration | null
-  /** Set by a login of an unverified account so it lands on the verify page first. */
-  promptVerification: boolean
-  clearVerificationPrompt: () => void
-  login: (email: string, password: string) => Promise<AuthResponse>
+  /** Signs in with an email address or mobile number. */
+  login: (identifier: string, password: string) => Promise<AuthResponse>
   /** Step 1 of sign-up: sends the OTP. Does not sign the user in. */
   register: (data: RegisterRequest) => Promise<void>
   /** Step 2 of sign-up: verifies the OTP, creates the account and signs in. */
   verifyRegistration: (otpCode: string) => Promise<void>
   resendRegistrationOtp: () => Promise<void>
   cancelRegistration: () => void
-  /** For signed-in users whose account was created before verification existed. */
-  sendAccountOtp: () => Promise<void>
-  verifyAccount: (otpCode: string) => Promise<void>
-  /** Marks the current session as verified (e.g. the server says it already is). */
-  markVerified: () => void
+  /** Existing, unverified accounts: send a fresh OTP (password re-checked by the server). */
+  sendAccountOtp: (identifier: string, password: string) => Promise<void>
+  /** Existing, unverified accounts: verify both contacts and start the session. */
+  verifyAccount: (identifier: string, password: string, otpCode: string) => Promise<AuthResponse>
   logout: () => void
 }
 
@@ -50,9 +47,9 @@ const VALID_ROLES = ["ADMIN", "AGENT", "CUSTOMER"]
 const PENDING_KEY = "pendingRegistration"
 
 /**
- * Reads a persisted session and discards anything unusable. A token without a
- * matching user (or an old user object without a valid role) causes redirect
- * loops and blank screens, so it is cleared instead.
+ * Reads a persisted session and discards anything unusable. Only fully
+ * verified accounts are restored: an unverified account must complete
+ * verification at sign-in before it can use the application.
  */
 function readSession(): { token: string | null; user: AuthResponse | null } {
   const token = localStorage.getItem("token")
@@ -65,6 +62,7 @@ function readSession(): { token: string | null; user: AuthResponse | null } {
   try {
     const user = JSON.parse(raw) as AuthResponse
     if (!user || !VALID_ROLES.includes(user.role)) throw new Error("invalid session")
+    if (user.emailVerified !== true || user.phoneVerified !== true) throw new Error("unverified session")
     return { token, user }
   } catch {
     localStorage.removeItem("token")
@@ -103,8 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     readPendingRegistration
   )
 
-  const [promptVerification, setPromptVerification] = useState(false)
-
   useEffect(() => {
     setIsLoading(false)
   }, [])
@@ -124,12 +120,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writePendingRegistration(pending)
   }
 
-  // Login always succeeds for valid credentials, verified or not. Callers check
-  // the returned flags to send unverified users to the verification page.
-  const login = async (email: string, password: string) => {
-    const res = await authLogin({ email, password })
+  // The server only returns a token for a verified account. An unverified
+  // account gets ACCOUNT_NOT_VERIFIED and must finish verification first.
+  const login = async (identifier: string, password: string) => {
+    const res = await authLogin({ identifier, password })
     const data = res.data.data
-    setPromptVerification(!(data.emailVerified && data.phoneVerified))
     startSession(data)
     return data
   }
@@ -154,26 +149,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const cancelRegistration = () => updatePending(null)
 
-  const sendAccountOtp = async () => {
-    await authSendAccountOtp()
+  const sendAccountOtp = async (identifier: string, password: string) => {
+    await authSendAccountOtp(identifier, password)
   }
 
-  const verifyAccount = async (otpCode: string) => {
-    const res = await authVerifyAccount(otpCode)
+  const verifyAccount = async (identifier: string, password: string, otpCode: string) => {
+    const res = await authVerifyAccount(identifier, password, otpCode)
     startSession(res.data.data)
+    return res.data.data
   }
-
-  const markVerified = () => {
-    if (!user) return
-    const updated = { ...user, emailVerified: true, phoneVerified: true }
-    setUser(updated)
-    localStorage.setItem("user", JSON.stringify(updated))
-  }
-
-  const clearVerificationPrompt = useCallback(() => setPromptVerification(false), [])
 
   const logout = () => {
-    setPromptVerification(false)
     setToken(null)
     setUser(null)
     localStorage.removeItem("token")
@@ -189,8 +175,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isVerified,
         pendingRegistration,
-        promptVerification,
-        clearVerificationPrompt,
         login,
         register,
         verifyRegistration,
@@ -198,7 +182,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cancelRegistration,
         sendAccountOtp,
         verifyAccount,
-        markVerified,
         logout,
       }}
     >

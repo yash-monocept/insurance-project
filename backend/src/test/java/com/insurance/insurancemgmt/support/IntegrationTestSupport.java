@@ -62,6 +62,12 @@ public abstract class IntegrationTestSupport {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
+    /** A unique 10-digit number, so registration's mobile-number uniqueness holds across tests. */
+    protected static String uniqueMobile() {
+        long value = Math.abs(UUID.randomUUID().getLeastSignificantBits() % 1_000_000_000L);
+        return "9" + String.format("%09d", value);
+    }
+
     protected String json(Object body) throws Exception {
         return objectMapper.writeValueAsString(body);
     }
@@ -104,7 +110,7 @@ public abstract class IntegrationTestSupport {
                 "fullName", "Test Customer",
                 "email", email,
                 "password", CUSTOMER_PASSWORD,
-                "mobileNumber", "9876543210"))
+                "mobileNumber", uniqueMobile()))
                 .andExpect(status().isAccepted());
         send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", TEST_OTP))
                 .andExpect(status().isCreated());

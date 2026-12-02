@@ -61,9 +61,9 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
-                        // Verifying an existing account needs a signed-in user (must precede the permitAll below)
-                        .requestMatchers("/api/auth/verification/**").authenticated()
-                        // Public endpoints
+                        // Public endpoints. Account verification is public because
+                        // an unverified account has no usable token yet; the
+                        // identifier + password are re-checked by the service.
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()

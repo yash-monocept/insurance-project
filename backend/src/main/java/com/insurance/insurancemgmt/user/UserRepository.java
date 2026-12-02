@@ -14,9 +14,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
+    /**
+     * Resolves the identifier used on the sign-in screen, which may be either
+     * the email address (case-insensitive) or the mobile number.
+     */
+    @Query("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:identifier) OR u.mobileNumber = :identifier")
+    Optional<User> findByLoginIdentifier(@Param("identifier") String identifier);
+
     java.util.List<User> findByRole(User.Role role);
 
     boolean existsByEmail(String email);
+
+    boolean existsByMobileNumber(String mobileNumber);
 
     Page<User> findAllByRole(User.Role role, Pageable pageable);
 

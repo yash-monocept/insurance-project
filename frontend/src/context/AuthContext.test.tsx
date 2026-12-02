@@ -16,8 +16,11 @@ const session = {
   token: "jwt-token",
   tokenType: "Bearer",
   email: "alice@example.com",
+  mobileNumber: "9876543210",
   role: "CUSTOMER",
   fullName: "Alice",
+  emailVerified: true,
+  phoneVerified: true,
   expiryTime: Date.now() + 60_000,
 }
 
@@ -57,6 +60,10 @@ describe("AuthContext", () => {
     ["a token without a user", () => localStorage.setItem("token", "t")],
     ["corrupt user JSON", () => { localStorage.setItem("token", "t"); localStorage.setItem("user", "{not json") }],
     ["an unknown role", () => { localStorage.setItem("token", "t"); localStorage.setItem("user", JSON.stringify({ ...session, role: "ROOT" })) }],
+    ["an unverified session", () => {
+      localStorage.setItem("token", "t")
+      localStorage.setItem("user", JSON.stringify({ ...session, emailVerified: false, phoneVerified: false }))
+    }],
   ])("discards %s instead of looping between pages", async (_label, seed) => {
     seed()
 
@@ -72,10 +79,21 @@ describe("AuthContext", () => {
 
     await act(() => result.current.login("alice@example.com", "Secret@123"))
 
-    expect(api.authLogin).toHaveBeenCalledWith({ email: "alice@example.com", password: "Secret@123" })
+    expect(api.authLogin).toHaveBeenCalledWith({ identifier: "alice@example.com", password: "Secret@123" })
     expect(result.current.isAuthenticated).toBe(true)
+    expect(result.current.isVerified).toBe(true)
     expect(localStorage.getItem("token")).toBe("jwt-token")
     expect(JSON.parse(localStorage.getItem("user")!).email).toBe("alice@example.com")
+  })
+
+  it("signs in with a mobile number as the identifier", async () => {
+    const { api, result } = await loadAuth()
+    api.authLogin.mockResolvedValue(apiResponse(session))
+
+    await act(() => result.current.login("9876543210", "Secret@123"))
+
+    expect(api.authLogin).toHaveBeenCalledWith({ identifier: "9876543210", password: "Secret@123" })
+    expect(result.current.isAuthenticated).toBe(true)
   })
 
   it("keeps the user logged out when login fails", async () => {
@@ -88,28 +106,20 @@ describe("AuthContext", () => {
     expect(localStorage.getItem("token")).toBeNull()
   })
 
-  it("signs in an unverified (pre-existing) account and reports it as unverified", async () => {
+  it("does not start a session when the account still needs verification", async () => {
     const { api, result } = await loadAuth()
-    api.authLogin.mockResolvedValue(apiResponse({ ...session, emailVerified: false, phoneVerified: false }))
+    api.authLogin.mockRejectedValue({
+      response: {
+        status: 403,
+        data: { errorType: "ACCOUNT_NOT_VERIFIED", message: "Verify your account" },
+      },
+    })
 
-    await act(() => result.current.login("alice@example.com", "Secret@123"))
+    await expect(act(() => result.current.login("alice@example.com", "Secret@123"))).rejects.toBeTruthy()
 
-    expect(result.current.isAuthenticated).toBe(true)
+    expect(result.current.isAuthenticated).toBe(false)
     expect(result.current.isVerified).toBe(false)
-    expect(result.current.promptVerification).toBe(true)
-
-    act(() => result.current.clearVerificationPrompt())
-    expect(result.current.promptVerification).toBe(false)
-  })
-
-  it("does not prompt verified accounts after login", async () => {
-    const { api, result } = await loadAuth()
-    api.authLogin.mockResolvedValue(apiResponse({ ...session, emailVerified: true, phoneVerified: true }))
-
-    await act(() => result.current.login("alice@example.com", "Secret@123"))
-
-    expect(result.current.isVerified).toBe(true)
-    expect(result.current.promptVerification).toBe(false)
+    expect(localStorage.getItem("token")).toBeNull()
   })
 
   it("does not sign in on register; only after the sign-up OTP is verified", async () => {
@@ -136,20 +146,26 @@ describe("AuthContext", () => {
     expect(result.current.pendingRegistration).toBeNull()
   })
 
-  it("marks an existing account verified after the account OTP is accepted", async () => {
-    localStorage.setItem("token", session.token)
-    localStorage.setItem("user", JSON.stringify({ ...session, emailVerified: false, phoneVerified: false }))
+  it("verifies an existing account and stores the fresh session", async () => {
     const { api, result } = await loadAuth()
     api.authVerifyAccount.mockResolvedValue(apiResponse({
       ...session, token: "fresh-token", emailVerified: true, phoneVerified: true,
     }))
 
-    expect(result.current.isVerified).toBe(false)
-    await act(() => result.current.verifyAccount("123456"))
+    await act(() => result.current.verifyAccount("alice@example.com", "Secret@123", "123456"))
 
-    expect(api.authVerifyAccount).toHaveBeenCalledWith("123456")
+    expect(api.authVerifyAccount).toHaveBeenCalledWith("alice@example.com", "Secret@123", "123456")
     expect(result.current.isVerified).toBe(true)
+    expect(result.current.isAuthenticated).toBe(true)
     expect(localStorage.getItem("token")).toBe("fresh-token")
+  })
+
+  it("sends an account OTP with the credentials needed to re-check the password", async () => {
+    const { api, result } = await loadAuth()
+
+    await act(() => result.current.sendAccountOtp("9876543210", "Secret@123"))
+
+    expect(api.authSendAccountOtp).toHaveBeenCalledWith("9876543210", "Secret@123")
   })
 
   it("clears everything on logout", async () => {

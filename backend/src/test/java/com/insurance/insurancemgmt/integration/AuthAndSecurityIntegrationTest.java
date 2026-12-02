@@ -1,8 +1,13 @@
 package com.insurance.insurancemgmt.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.insurance.insurancemgmt.security.JwtUtil;
+import com.insurance.insurancemgmt.security.UserPrincipal;
 import com.insurance.insurancemgmt.support.IntegrationTestSupport;
+import com.insurance.insurancemgmt.user.User;
+import com.insurance.insurancemgmt.user.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Map;
 
@@ -20,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
 
+    @Autowired private JwtUtil jwtUtil;
+    @Autowired private UserRepository userRepository;
+
     @Test
     void customerCanRegisterAndRoleIsAlwaysCustomer() throws Exception {
         String email = unique("reg") + "@example.com";
@@ -27,7 +35,7 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
                 "fullName", "Mallory",
                 "email", email,
                 "password", "Secret@123",
-                "mobileNumber", "9876543210",
+                "mobileNumber", uniqueMobile(),
                 "role", "ADMIN"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
@@ -49,7 +57,7 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
     void signUpIsNotCreatedUntilOtpIsVerified() throws Exception {
         String email = unique("pending") + "@example.com";
         send(post("/api/auth/register"), null, Map.of(
-                "fullName", "Pending", "email", email, "password", "Secret@123", "mobileNumber", "9876543210"))
+                "fullName", "Pending", "email", email, "password", "Secret@123", "mobileNumber", uniqueMobile()))
                 .andExpect(status().isAccepted());
 
         // No account exists yet, so login fails like any unknown email.
@@ -76,49 +84,118 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void existingUnverifiedAccountCanLoginAndVerifyAfterwards() throws Exception {
+    void unverifiedAccountCannotLoginAndMustVerifyFirst() throws Exception {
         // Admin-created accounts start unverified, like accounts that predate verification.
         String email = unique("legacy") + "@insurance.com";
+        String mobile = uniqueMobile();
         send(post("/api/admin/users/agents"), adminToken(), Map.of(
-                "fullName", "Legacy Agent", "email", email, "password", "Agent@1234", "mobileNumber", "9876500001"))
+                "fullName", "Legacy Agent", "email", email, "password", "Agent@1234", "mobileNumber", mobile))
                 .andExpect(status().isCreated());
 
-        JsonNode login = body(send(post("/api/auth/login"), null, Map.of("email", email, "password", "Agent@1234"))
+        // Correct credentials, but no session until both contacts are verified.
+        send(post("/api/auth/login"), null, Map.of("identifier", email, "password", "Agent@1234"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorType").value("ACCOUNT_NOT_VERIFIED"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        // The login attempt already sent the OTP; verifying returns the session.
+        send(post("/api/auth/verification/verify-otp"), null, Map.of(
+                "identifier", email, "password", "Agent@1234", "otpCode", TEST_OTP))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token", notNullValue()))
-                .andExpect(jsonPath("$.data.emailVerified").value(false))
-                .andExpect(jsonPath("$.data.phoneVerified").value(false)));
-        String token = login.at("/data/token").asText();
-
-        send(post("/api/auth/verification/send-otp"), token, null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.email").value(email));
-
-        send(post("/api/auth/verification/verify-otp"), token, Map.of("otpCode", TEST_OTP))
-                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.emailVerified").value(true))
                 .andExpect(jsonPath("$.data.phoneVerified").value(true));
 
-        send(post("/api/auth/login"), null, Map.of("email", email, "password", "Agent@1234"))
+        send(post("/api/auth/login"), null, Map.of("identifier", email, "password", "Agent@1234"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.emailVerified").value(true));
 
-        send(post("/api/auth/verification/send-otp"), token, null)
+        send(post("/api/auth/verification/send-otp"), null, Map.of(
+                "identifier", email, "password", "Agent@1234"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorType").value("ALREADY_VERIFIED"));
     }
 
     @Test
-    void accountVerificationRequiresSignIn() throws Exception {
-        send(post("/api/auth/verification/send-otp"), null, null).andExpect(status().isUnauthorized());
-        send(post("/api/auth/verification/verify-otp"), null, Map.of("otpCode", TEST_OTP))
+    void accountVerificationRechecksThePassword() throws Exception {
+        String email = unique("legacy") + "@insurance.com";
+        send(post("/api/admin/users/agents"), adminToken(), Map.of(
+                "fullName", "Legacy Agent", "email", email, "password", "Agent@1234",
+                "mobileNumber", uniqueMobile()))
+                .andExpect(status().isCreated());
+
+        send(post("/api/auth/verification/send-otp"), null, Map.of(
+                "identifier", email, "password", "wrong-password"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorType").value("INVALID_CREDENTIALS"));
+
+        send(post("/api/auth/verification/verify-otp"), null, Map.of(
+                "identifier", email, "password", "wrong-password", "otpCode", TEST_OTP))
                 .andExpect(status().isUnauthorized());
+
+        send(post("/api/auth/verification/send-otp"), null, Map.of(
+                "identifier", "ghost-" + email, "password", "Agent@1234"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staleTokenFromAnUnverifiedAccountIsRejected() throws Exception {
+        String email = unique("legacy") + "@insurance.com";
+        send(post("/api/admin/users/agents"), adminToken(), Map.of(
+                "fullName", "Legacy Agent", "email", email, "password", "Agent@1234",
+                "mobileNumber", uniqueMobile()))
+                .andExpect(status().isCreated());
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        String token = jwtUtil.generateToken(UserPrincipal.create(user));
+
+        send(get("/api/customers/me"), token, null)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value(
+                        "Account verification required. Sign in and verify your email and mobile number."));
+    }
+
+    @Test
+    void customerCanLoginWithMobileNumberInsteadOfEmail() throws Exception {
+        String email = unique("phone") + "@example.com";
+        String mobile = uniqueMobile();
+        send(post("/api/auth/register"), null, Map.of(
+                "fullName", "Phone Login", "email", email, "password", CUSTOMER_PASSWORD,
+                "mobileNumber", mobile))
+                .andExpect(status().isAccepted());
+        send(post("/api/auth/register/verify"), null, Map.of("email", email, "otpCode", TEST_OTP))
+                .andExpect(status().isCreated());
+
+        send(post("/api/auth/login"), null, Map.of("identifier", mobile, "password", CUSTOMER_PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token", notNullValue()))
+                .andExpect(jsonPath("$.data.email").value(email))
+                .andExpect(jsonPath("$.data.mobileNumber").value(mobile));
+    }
+
+    @Test
+    void mobileNumberMustBeUnique() throws Exception {
+        String mobile = uniqueMobile();
+        String firstEmail = unique("first") + "@example.com";
+        send(post("/api/auth/register"), null, Map.of(
+                "fullName", "First", "email", firstEmail, "password", CUSTOMER_PASSWORD,
+                "mobileNumber", mobile))
+                .andExpect(status().isAccepted());
+        send(post("/api/auth/register/verify"), null, Map.of("email", firstEmail, "otpCode", TEST_OTP))
+                .andExpect(status().isCreated());
+
+        send(post("/api/auth/register"), null, Map.of(
+                "fullName", "Second", "email", unique("second") + "@example.com",
+                "password", CUSTOMER_PASSWORD, "mobileNumber", mobile))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorType").value("DUPLICATE_RESOURCE"));
     }
 
     @Test
     void duplicateEmailIsRejectedWith409() throws Exception {
         String email = registerCustomer();
         send(post("/api/auth/register"), null, Map.of(
-                "fullName", "Again", "email", email, "password", "Secret@123", "mobileNumber", "9876543210"))
+                "fullName", "Again", "email", email, "password", "Secret@123", "mobileNumber", uniqueMobile()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorType").value("DUPLICATE_RESOURCE"));
     }
@@ -232,15 +309,25 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void adminCanCreateAgentWhoCanThenLogin() throws Exception {
+    void adminCanCreateAgentWhoCanThenLoginAfterVerification() throws Exception {
         String email = unique("agent") + "@insurance.com";
         send(post("/api/admin/users/agents"), adminToken(), Map.of(
-                "fullName", "New Agent", "email", email, "password", "Agent@1234", "mobileNumber", "9876500000"))
+                "fullName", "New Agent", "email", email, "password", "Agent@1234",
+                "mobileNumber", uniqueMobile()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.role").value("AGENT"))
                 .andExpect(jsonPath("$.data.password").doesNotExist());
 
-        send(post("/api/auth/login"), null, Map.of("email", email, "password", "Agent@1234"))
+        // A brand-new agent must verify both contacts first.
+        send(post("/api/auth/login"), null, Map.of("identifier", email, "password", "Agent@1234"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorType").value("ACCOUNT_NOT_VERIFIED"));
+
+        send(post("/api/auth/verification/verify-otp"), null, Map.of(
+                "identifier", email, "password", "Agent@1234", "otpCode", TEST_OTP))
+                .andExpect(status().isOk());
+
+        send(post("/api/auth/login"), null, Map.of("identifier", email, "password", "Agent@1234"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("AGENT"));
     }

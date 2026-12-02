@@ -111,6 +111,8 @@ On startup, a `DatabaseSeeder` (CommandLineRunner) inserts demo users, products,
 
 Demo products: Health, Motor, Life, Travel insurance (with multiple plans each).
 
+Sign in with either the email address or the registered mobile number. Demo accounts are pre-verified. New registrations and any existing unverified account must complete the 6-digit OTP sent to both email and mobile before a session is issued; there is no skip option.
+
 ## Running the Application
 
 ### Backend

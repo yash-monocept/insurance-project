@@ -55,7 +55,6 @@ import NotFound from "@/pages/shared/NotFound"
 import Login from "@/pages/auth/Login"
 import Register from "@/pages/auth/Register"
 import OtpVerification from "@/pages/auth/OtpVerification"
-import VerifyAccount from "@/pages/auth/VerifyAccount"
 import { dashboardForRole } from "@/lib/roles"
 
 // Public marketing site
@@ -93,19 +92,10 @@ const CustomerOnly = ({ children }: { children: React.ReactNode }) => {
 }
 
 
-// Pages for any signed-in user, whatever their role.
-const SignedIn = ({ children }: { children: React.ReactNode }) => {
-  const { user, isLoading } = useAuth()
-  if (isLoading) return <LoadingScreen />
-  if (!user) return <Navigate to="/login" replace />
-  return <>{children}</>
-}
-
 // Keeps signed-in users off the login/register screens.
-// Right after an unverified account logs in, it is sent to verification first.
 const GuestOnly = ({ children }: { children: React.ReactNode }) => {
-  const { user, promptVerification } = useAuth()
-  if (user) return <Navigate to={promptVerification ? "/verify-account" : dashboardForRole(user.role)} replace />
+  const { user } = useAuth()
+  if (user) return <Navigate to={dashboardForRole(user.role)} replace />
   return <>{children}</>
 }
 
@@ -129,7 +119,6 @@ function AppInner() {
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
           <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
           <Route path="/register/verify" element={<GuestOnly><OtpVerification /></GuestOnly>} />
-          <Route path="/verify-account" element={<SignedIn><VerifyAccount /></SignedIn>} />
         </Route>
 
         {/* Admin */}

@@ -8,9 +8,9 @@ This document maps the Software Requirements Specification (`Insurance Policy an
 
 | ID | Criterion | Status | Evidence |
 |----|-----------|--------|----------|
-| AC-001 | Customer can register successfully | Met | `POST /api/auth/register`; UI `/register` |
+| AC-001 | Customer can register successfully | Met | `POST /api/auth/register` then `/api/auth/register/verify`; UI `/register`; account is created only after the email + mobile OTP is verified |
 | AC-002 | Public users cannot register as admin or agent | Met | `role` is ignored on public registration; resulting role is always `CUSTOMER` |
-| AC-003 | Active users can login successfully | Met | `POST /api/auth/login`; inactive users receive 401 |
+| AC-003 | Active users can login successfully | Met | `POST /api/auth/login` with email or mobile number; inactive users receive 401 and unverified accounts must pass `/api/auth/verification/verify-otp` before a JWT is issued |
 | AC-004 | JWT token generated after login | Met | Login response contains a signed HS256 token |
 | AC-005 | Protected APIs reject requests without a valid JWT | Met | Missing, malformed, and expired tokens return structured 401 |
 | AC-006 | Role-based access restrictions work | Met | Method security plus filter-chain rules; forbidden roles return structured 403 |

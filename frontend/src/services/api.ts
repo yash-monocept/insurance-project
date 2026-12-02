@@ -33,7 +33,8 @@ api.interceptors.response.use(
 export type { AxiosError }
 
 export interface LoginRequest {
-  email: string
+  /** Email address or mobile number. */
+  identifier: string
   password: string
 }
 
@@ -282,12 +283,12 @@ export const authVerifyRegistration = (data: OtpVerifyRequest) =>
 export const authResendRegistrationOtp = (email: string) =>
   api.post<{ data: OtpSentResponse }>("/auth/register/resend-otp", { email })
 
-// Signed-in users whose account predates verification.
-export const authSendAccountOtp = () =>
-  api.post<{ data: OtpSentResponse }>("/auth/verification/send-otp")
+// Existing accounts must verify both contacts before they receive a session.
+export const authSendAccountOtp = (identifier: string, password: string) =>
+  api.post<{ data: OtpSentResponse }>("/auth/verification/send-otp", { identifier, password })
 
-export const authVerifyAccount = (otpCode: string) =>
-  api.post<{ data: AuthResponse }>("/auth/verification/verify-otp", { otpCode })
+export const authVerifyAccount = (identifier: string, password: string, otpCode: string) =>
+  api.post<{ data: AuthResponse }>("/auth/verification/verify-otp", { identifier, password, otpCode })
 
 // ---------- Users ----------
 export const getUsers = (params: any) =>

@@ -71,6 +71,9 @@ public class UserService {
         if (userRepository.existsByEmail(request.email())) {
             throw new DuplicateResourceException("Email already registered: " + request.email());
         }
+        if (userRepository.existsByMobileNumber(request.mobileNumber())) {
+            throw new DuplicateResourceException("Mobile number already registered: " + request.mobileNumber());
+        }
 
         User agent = new User();
         agent.setFullName(request.fullName());

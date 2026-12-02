@@ -19,13 +19,18 @@ public class UserPrincipal implements UserDetails {
     private final String password;
     private final Role role;
     private final boolean active;
+    private final boolean emailVerified;
+    private final boolean phoneVerified;
 
-    public UserPrincipal(Long id, String email, String password, Role role, boolean active) {
+    public UserPrincipal(Long id, String email, String password, Role role, boolean active,
+                         boolean emailVerified, boolean phoneVerified) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.role = role;
         this.active = active;
+        this.emailVerified = emailVerified;
+        this.phoneVerified = phoneVerified;
     }
 
     public static UserPrincipal create(User user) {
@@ -34,7 +39,9 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPassword(),
                 user.getRole(),
-                Boolean.TRUE.equals(user.getActive())
+                Boolean.TRUE.equals(user.getActive()),
+                Boolean.TRUE.equals(user.getEmailVerified()),
+                Boolean.TRUE.equals(user.getPhoneVerified())
         );
     }
 
@@ -48,6 +55,11 @@ public class UserPrincipal implements UserDetails {
 
     public boolean isActiveAccount() {
         return active;
+    }
+
+    /** True only when both the email address and the mobile number are verified. */
+    public boolean isFullyVerified() {
+        return emailVerified && phoneVerified;
     }
 
     @Override

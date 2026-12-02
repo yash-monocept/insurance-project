@@ -15,7 +15,14 @@ vi.mock("@/services/api", async (importOriginal) => {
 
 function signInAs(role: "ADMIN" | "AGENT" | "CUSTOMER") {
   localStorage.setItem("token", "jwt")
-  localStorage.setItem("user", JSON.stringify({ token: "jwt", email: `${role.toLowerCase()}@x.com`, role, fullName: role }))
+  localStorage.setItem("user", JSON.stringify({
+    token: "jwt",
+    email: `${role.toLowerCase()}@x.com`,
+    role,
+    fullName: role,
+    emailVerified: true,
+    phoneVerified: true,
+  }))
 }
 
 // AuthContext reads the stored session at import time, so App is re-imported per test.
@@ -76,5 +83,18 @@ describe("role-based route guards (SRS 13 access matrix)", { timeout: 15_000 }, 
     signInAs("AGENT")
     await visit("/login")
     await waitFor(() => expect(pathname()).toBe("/agent/dashboard"))
+  })
+
+  it("treats an unverified stored session as signed out", async () => {
+    localStorage.setItem("token", "jwt")
+    localStorage.setItem("user", JSON.stringify({
+      token: "jwt",
+      email: "customer@x.com",
+      role: "CUSTOMER",
+      emailVerified: false,
+      phoneVerified: false,
+    }))
+    await visit("/customer/policies")
+    await waitFor(() => expect(pathname()).toBe("/login"))
   })
 })

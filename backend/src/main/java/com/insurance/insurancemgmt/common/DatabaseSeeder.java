@@ -42,11 +42,32 @@ public class DatabaseSeeder {
                            JdbcTemplate jdbcTemplate) {
         return args -> {
             seedUsers(userRepository, userService, customerService, passwordEncoder);
+            markDemoUsersVerified(userRepository);
             backfillCustomerProfiles(userRepository, customerRepository);
             backfillClaimHistoryUsers(jdbcTemplate);
             seedProducts(productService, productRepository);
             seedPlans(planService, productRepository, planRepository);
         };
+    }
+
+    /**
+     * Demo accounts are documented as ready to use, so they are treated as
+     * already verified. This also upgrades databases seeded before email/phone
+     * verification existed.
+     */
+    private void markDemoUsersVerified(UserRepository userRepository) {
+        for (String email : java.util.List.of(
+                "admin@insurance.com", "agent1@insurance.com", "agent2@insurance.com",
+                "customer1@example.com", "customer2@example.com")) {
+            userRepository.findByEmail(email).ifPresent(user -> {
+                if (!Boolean.TRUE.equals(user.getEmailVerified())
+                        || !Boolean.TRUE.equals(user.getPhoneVerified())) {
+                    user.setEmailVerified(true);
+                    user.setPhoneVerified(true);
+                    userRepository.save(user);
+                }
+            });
+        }
     }
 
     /**
@@ -101,6 +122,8 @@ public class DatabaseSeeder {
         admin.setMobileNumber("+1-555-0001");
         admin.setRole(User.Role.ADMIN);
         admin.setActive(true);
+        admin.setEmailVerified(true);
+        admin.setPhoneVerified(true);
         userRepository.save(admin);
 
         // ---- Create Agents ----
@@ -120,6 +143,8 @@ public class DatabaseSeeder {
         c1.setMobileNumber("+1-555-0101");
         c1.setRole(User.Role.CUSTOMER);
         c1.setActive(true);
+        c1.setEmailVerified(true);
+        c1.setPhoneVerified(true);
         userRepository.save(c1);
 
         CustomerRequest c1Profile = new CustomerRequest(
@@ -134,6 +159,8 @@ public class DatabaseSeeder {
         c2.setMobileNumber("+1-555-0102");
         c2.setRole(User.Role.CUSTOMER);
         c2.setActive(true);
+        c2.setEmailVerified(true);
+        c2.setPhoneVerified(true);
         userRepository.save(c2);
 
         CustomerRequest c2Profile = new CustomerRequest(

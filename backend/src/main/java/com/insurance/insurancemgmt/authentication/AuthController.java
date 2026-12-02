@@ -1,5 +1,6 @@
 package com.insurance.insurancemgmt.authentication;
 
+import com.insurance.insurancemgmt.authentication.dto.AccountOtpRequest;
 import com.insurance.insurancemgmt.authentication.dto.AccountVerifyRequest;
 import com.insurance.insurancemgmt.authentication.dto.LoginRequest;
 import com.insurance.insurancemgmt.authentication.dto.OtpRequest;
@@ -11,7 +12,6 @@ import com.insurance.insurancemgmt.common.dto.AuthResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -47,24 +47,29 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("OTP resent successfully", response));
     }
 
+    /**
+     * Sign-in with email or mobile. An unverified account gets
+     * {@code ACCOUNT_NOT_VERIFIED} and no token until it completes verification.
+     */
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@RequestBody @Valid LoginRequest request) {
         AuthResponse response = authService.login(request);
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
 
-    // ---- Existing accounts: verify after signing in (requires a JWT) ----
+    // ---- Existing accounts: verify before the account is allowed to sign in ----
 
     @PostMapping("/verification/send-otp")
-    public ResponseEntity<ApiResponse<OtpSentResponse>> sendAccountOtp(Authentication authentication) {
-        OtpSentResponse response = authService.sendAccountVerificationOtp(authentication.getName());
+    public ResponseEntity<ApiResponse<OtpSentResponse>> sendAccountOtp(@RequestBody @Valid AccountOtpRequest request) {
+        OtpSentResponse response = authService.sendAccountVerificationOtp(
+                request.identifier(), request.password());
         return ResponseEntity.ok(ApiResponse.success("OTP sent to email and mobile number", response));
     }
 
     @PostMapping("/verification/verify-otp")
-    public ResponseEntity<ApiResponse<AuthResponse>> verifyAccount(Authentication authentication,
-                                                                   @RequestBody @Valid AccountVerifyRequest request) {
-        AuthResponse response = authService.verifyAccount(authentication.getName(), request.otpCode());
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyAccount(@RequestBody @Valid AccountVerifyRequest request) {
+        AuthResponse response = authService.verifyAccount(
+                request.identifier(), request.password(), request.otpCode());
         return ResponseEntity.ok(ApiResponse.success("Email and phone verified successfully", response));
     }
 }

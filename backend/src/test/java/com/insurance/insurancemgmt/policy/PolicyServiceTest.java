@@ -49,7 +49,7 @@ class PolicyServiceTest {
     @Mock private PolicyPlanRepository planRepository;
     @Mock private PremiumPaymentRepository paymentRepository;
 
-    @InjectMocks private PolicyService policyService;
+    @InjectMocks private PolicyServiceImpl policyService;
 
     private Customer customer;
     private PolicyPlan plan;

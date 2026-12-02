@@ -59,7 +59,7 @@ class ClaimServiceTest {
     @Mock private CustomerRepository customerRepository;
     @Mock private UserRepository userRepository;
 
-    @InjectMocks private ClaimService claimService;
+    @InjectMocks private ClaimServiceImpl claimService;
 
     private Customer owner;
     private Policy policy;

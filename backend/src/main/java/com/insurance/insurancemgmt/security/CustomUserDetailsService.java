@@ -19,9 +19,9 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        com.insurance.insurancemgmt.user.User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
+        com.insurance.insurancemgmt.user.User user = userRepository.findByLoginIdentifier(identifier)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + identifier));
         return UserPrincipal.create(user);
     }
 }
