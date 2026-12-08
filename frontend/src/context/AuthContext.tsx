@@ -23,7 +23,7 @@ interface AuthContextType {
   user: AuthResponse | null
   isAuthenticated: boolean
   isLoading: boolean
-  /** True when the signed-in user has verified both email and mobile. */
+  /** True when the signed-in user has completed account verification. */
   isVerified: boolean
   pendingRegistration: PendingRegistration | null
   /** Signs in with an email address or mobile number. */

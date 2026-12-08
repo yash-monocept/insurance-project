@@ -152,7 +152,7 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
         send(get("/api/customers/me"), token, null)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value(
-                        "Account verification required. Sign in and verify your email and mobile number."));
+                        "Account verification required. Sign in and verify your email address."));
     }
 
     @Test

@@ -2,8 +2,6 @@ package com.insurance.insurancemgmt.authentication;
 
 import com.insurance.insurancemgmt.authentication.dto.OtpSentResponse;
 import com.insurance.insurancemgmt.common.exception.BusinessException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -13,13 +11,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * In-memory implementation of {@link OtpService}.
  *
- * <p>Codes are kept in memory (lost on restart) and "delivered" by logging them,
- * since no email/SMS gateway is wired up yet.</p>
+ * <p>Codes are kept in memory (lost on restart). Delivery is delegated to an
+ * {@link OtpSender}: the default logs the code for local development, while a
+ * configured environment sends it by email.</p>
  */
 @Service
 public class OtpServiceImpl implements OtpService {
-
-    private static final Logger log = LoggerFactory.getLogger(OtpServiceImpl.class);
 
     static final int OTP_EXPIRY_MINUTES = 10;
     static final int RESEND_COOLDOWN_SECONDS = 30;
@@ -29,9 +26,11 @@ public class OtpServiceImpl implements OtpService {
 
     private final ConcurrentHashMap<String, OtpEntry> otpStore = new ConcurrentHashMap<>();
     private final OtpGenerator generator;
+    private final OtpSender sender;
 
-    public OtpServiceImpl(OtpGenerator generator) {
+    public OtpServiceImpl(OtpGenerator generator, OtpSender sender) {
         this.generator = generator;
+        this.sender = sender;
     }
 
     @Override
@@ -48,14 +47,16 @@ public class OtpServiceImpl implements OtpService {
         }
 
         String otp = generator.generate();
+
+        // Send first, then store. A failed delivery must not leave a code the
+        // user never received, and removing the old entry means only the code
+        // that was actually delivered can be used.
+        otpStore.remove(key);
+        sender.send(purpose, email, mobileNumber, otp, OTP_EXPIRY_MINUTES);
         otpStore.put(key, new OtpEntry(otp, now, now.plusMinutes(OTP_EXPIRY_MINUTES), 0));
 
-        // Simulated delivery: replace with a real email/SMS gateway.
-        log.info("=== OTP ({}) === email={} mobile={} code={} expires={}",
-                purpose, email, mobileNumber, otp, now.plusMinutes(OTP_EXPIRY_MINUTES));
-
         return new OtpSentResponse(email, mobileNumber,
-                "OTP sent to email and mobile number. Valid for " + OTP_EXPIRY_MINUTES + " minutes.",
+                "A 6-digit code was sent. It is valid for " + OTP_EXPIRY_MINUTES + " minutes.",
                 OTP_EXPIRY_MINUTES);
     }
 

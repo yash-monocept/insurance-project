@@ -18,13 +18,13 @@ export default function OtpVerification() {
 
   const handleVerify = async (code: string) => {
     await verifyRegistration(code)
-    toast({ title: "Account created", description: "Your email and phone are verified. Welcome!" })
+    toast({ title: "Account created", description: "Your email address is verified. Welcome!" })
     navigate("/customer/dashboard", { replace: true })
   }
 
   const handleResend = async () => {
     await resendRegistrationOtp()
-    toast({ title: "Code resent", description: "Check your email and phone for the new code." })
+    toast({ title: "Code resent", description: "Check your email for the new code." })
   }
 
   const startOver = () => {
@@ -46,7 +46,6 @@ export default function OtpVerification() {
       <CardContent>
         <OtpCodeForm
           email={pendingRegistration.email}
-          mobileNumber={pendingRegistration.mobileNumber}
           submitLabel="Verify & create account"
           onVerify={handleVerify}
           onResend={handleResend}

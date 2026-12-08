@@ -144,7 +144,7 @@ public class AuthServiceImpl implements AuthService {
         if (!isVerified(user)) {
             sendAccountOtpIgnoringCooldown(user);
             throw new BusinessException(
-                    "Your account is not verified yet. We sent a 6-digit code to your email and mobile number.",
+                    "Your account is not verified yet. We sent a 6-digit code to your email address.",
                     "ACCOUNT_NOT_VERIFIED", 403);
         }
 
@@ -167,7 +167,7 @@ public class AuthServiceImpl implements AuthService {
                 user.getEmail(), user.getMobileNumber());
     }
 
-    /** Marks an unverified account's email and mobile as verified, then signs it in. */
+    /** Marks an unverified account as verified, then signs it in. */
     @Override
     public AuthResponse verifyAccount(String identifier, String password, String otpCode) {
         authenticate(identifier, password);

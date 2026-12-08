@@ -111,7 +111,7 @@ On startup, a `DatabaseSeeder` (CommandLineRunner) inserts demo users, products,
 
 Demo products: Health, Motor, Life, Travel insurance (with multiple plans each).
 
-Sign in with either the email address or the registered mobile number. Demo accounts are pre-verified. New registrations and any existing unverified account must complete the 6-digit OTP sent to both email and mobile before a session is issued; there is no skip option.
+Sign in with either the email address or the registered mobile number. Demo accounts are pre-verified. New registrations and any existing unverified account must complete the 6-digit OTP sent to the account's email address before a session is issued; there is no skip option. By default the code is written to the backend log; set the AWS SES SMTP variables below to have it emailed.
 
 ## Running the Application
 
@@ -128,6 +128,30 @@ For a packaged build:
 mvn clean package
 java -jar target/insurance-management-system-1.0.0.jar
 ```
+
+#### OTP email delivery (AWS SES)
+
+By default `app.otp.email.enabled=false`, so the 6-digit code is printed to the backend log:
+
+```
+=== OTP (REGISTRATION) === email=... mobile=... code=123456 ...
+```
+
+To email it instead:
+
+1. In **AWS SES**, verify the sender address (or the whole domain) you will send from. In the SES **sandbox**, the *recipient* must also be a verified identity until you request production access.
+2. In **AWS SES → SMTP settings → Create SMTP credentials**, create the SMTP username/password. These are **not** your IAM access keys.
+3. Set:
+
+```bash
+OTP_EMAIL_ENABLED=true
+OTP_EMAIL_FROM=no-reply@your-verified-domain.com
+AWS_SES_REGION=us-east-1
+MAIL_USERNAME=your-ses-smtp-username
+MAIL_PASSWORD=your-ses-smtp-password
+```
+
+`MAIL_HOST` defaults to `email-smtp.${AWS_SES_REGION}.amazonaws.com` and `MAIL_PORT` to `587` (STARTTLS). Override `MAIL_HOST` directly to use a different region or any other SMTP provider. If delivery fails, the API returns `503 OTP_DELIVERY_FAILED` instead of silently claiming the code was sent.
 
 ### Frontend
 ```bash

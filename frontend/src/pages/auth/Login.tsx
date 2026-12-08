@@ -60,7 +60,7 @@ export default function Login() {
           title: "Verify your account",
           description:
             err.response?.data?.message ||
-            "We sent a 6-digit code to your email and mobile number.",
+            "We sent a 6-digit code to your email address.",
         })
         return
       }
@@ -75,14 +75,14 @@ export default function Login() {
   const handleVerify = async (code: string) => {
     if (!verification) return
     const session = await verifyAccount(verification.identifier, verification.password, code)
-    toast({ title: "Account verified", description: "Your email and phone are verified. Welcome!" })
+    toast({ title: "Account verified", description: "Your email address is verified. Welcome!" })
     navigate(dashboardForRole(session.role), { replace: true })
   }
 
   const handleResend = async () => {
     if (!verification) return
     await sendAccountOtp(verification.identifier, verification.password)
-    toast({ title: "Code resent", description: "Check your email and phone for the new code." })
+    toast({ title: "Code resent", description: "Check your email for the new code." })
   }
 
   if (verification) {
@@ -92,14 +92,13 @@ export default function Login() {
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Verify your account</CardTitle>
           <CardDescription>
-            Enter the 6-digit code we sent to your email and mobile number. You can use the app once
-            both contacts are verified.
+            Enter the 6-digit code we sent to the email address on your account. You can use the
+            app once verification is complete.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <OtpCodeForm
             email={isEmail ? verification.identifier : undefined}
-            mobileNumber={isEmail ? undefined : verification.identifier}
             submitLabel="Verify & sign in"
             onVerify={handleVerify}
             onResend={handleResend}

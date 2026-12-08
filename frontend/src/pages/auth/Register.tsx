@@ -35,7 +35,7 @@ export default function Register() {
     try {
       await register(data as RegisterRequest)
       // Nothing is created yet: the account only exists once the OTP is verified.
-      toast({ title: "Verify your details", description: "We sent a 6-digit code to your email and phone." })
+      toast({ title: "Verify your details", description: "We sent a 6-digit code to your email address." })
       navigate("/register/verify")
     } catch (err: any) {
       toast({
@@ -84,7 +84,7 @@ export default function Register() {
           </div>
           <div className="bg-blue-50 dark:bg-blue-950/40 rounded-lg p-3">
             <p className="text-sm text-blue-900 dark:text-blue-200">
-              We'll send a one-time code to your email and phone. Your account is created once you verify it.
+              We'll send a one-time code to your email address. Your account is created once you verify it.
             </p>
           </div>
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>

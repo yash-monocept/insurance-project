@@ -91,7 +91,7 @@ describe("Login", () => {
         status: 403,
         data: {
           errorType: "ACCOUNT_NOT_VERIFIED",
-          message: "We sent a 6-digit code to your email and mobile number.",
+          message: "We sent a 6-digit code to your email address.",
         },
       },
     })
@@ -110,7 +110,7 @@ describe("Login", () => {
         status: 403,
         data: {
           errorType: "ACCOUNT_NOT_VERIFIED",
-          message: "We sent a 6-digit code to your email and mobile number.",
+          message: "We sent a 6-digit code to your email address.",
         },
       },
     })

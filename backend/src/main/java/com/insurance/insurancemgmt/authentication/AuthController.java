@@ -30,7 +30,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<OtpSentResponse>> register(@RequestBody @Valid RegisterRequest request) {
         OtpSentResponse response = authService.register(request);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(ApiResponse.success("OTP sent. Verify your email and phone to finish creating your account.",
+                .body(ApiResponse.success("OTP sent. Verify your email address to finish creating your account.",
                         response));
     }
 
@@ -63,13 +63,13 @@ public class AuthController {
     public ResponseEntity<ApiResponse<OtpSentResponse>> sendAccountOtp(@RequestBody @Valid AccountOtpRequest request) {
         OtpSentResponse response = authService.sendAccountVerificationOtp(
                 request.identifier(), request.password());
-        return ResponseEntity.ok(ApiResponse.success("OTP sent to email and mobile number", response));
+        return ResponseEntity.ok(ApiResponse.success("OTP sent to your email address", response));
     }
 
     @PostMapping("/verification/verify-otp")
     public ResponseEntity<ApiResponse<AuthResponse>> verifyAccount(@RequestBody @Valid AccountVerifyRequest request) {
         AuthResponse response = authService.verifyAccount(
                 request.identifier(), request.password(), request.otpCode());
-        return ResponseEntity.ok(ApiResponse.success("Email and phone verified successfully", response));
+        return ResponseEntity.ok(ApiResponse.success("Email address verified successfully", response));
     }
 }

@@ -15,7 +15,7 @@ public interface OtpService {
     /** What a code was issued for, so a sign-up code cannot verify an existing account and vice versa. */
     enum Purpose { REGISTRATION, ACCOUNT_VERIFICATION }
 
-    /** Issues a new code and delivers it to the given email and mobile number. */
+    /** Issues a new code and delivers it to the given email address (and, if the channel supports it, mobile number). */
     OtpSentResponse generateAndSend(Purpose purpose, String email, String mobileNumber);
 
     /** Consumes the code on success; throws a 400 BusinessException otherwise. */

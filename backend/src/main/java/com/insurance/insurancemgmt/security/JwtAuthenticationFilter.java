@@ -76,7 +76,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // verification, so such a token can only be stale.
             if (userDetails instanceof UserPrincipal principal && !principal.isFullyVerified()) {
                 request.setAttribute(JWT_ERROR_ATTRIBUTE,
-                        "Account verification required. Sign in and verify your email and mobile number.");
+                        "Account verification required. Sign in and verify your email address.");
                 filterChain.doFilter(request, response);
                 return;
             }
