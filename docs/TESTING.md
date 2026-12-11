@@ -2,15 +2,15 @@
 
 | Layer | Command | Suites | Tests |
 |---|---|---|---|
-| Backend (Spring Boot) | `cd backend && mvn test` | 9 | 105 |
-| Frontend (React) | `cd frontend && npm test` | 8 | 64 |
+| Backend (Spring Boot) | `cd backend && mvn test` | 14 | 133 |
+| Frontend (React) | `cd frontend && npm test` | 9 | 78 |
 | Frontend lint | `cd frontend && npm run lint` | – | 0 problems |
 
-Backend tests run against an in-memory H2 database (`src/test/resources/application.properties`), so no MySQL or Docker is needed. The `DatabaseSeeder` still runs, so the demo admin and agent accounts exist during tests.
+Backend tests run against an in-memory H2 database (`src/test/resources/application.properties`), so no PostgreSQL or Docker is needed. The `DatabaseSeeder` still runs, so the demo admin and agent accounts exist during tests.
 
 ## Backend
 
-**Unit tests** (Mockito, no Spring context, milliseconds):
+**Unit and configuration tests** (Mockito; configuration tests use a minimal Spring context, no database):
 
 | Suite | Proves |
 |---|---|
@@ -18,6 +18,11 @@ Backend tests run against an in-memory H2 database (`src/test/resources/applicat
 | `JwtUtilTest` | Token carries identity + role only, never the password; expired, tampered and foreign-key tokens are rejected (SRS 23.3) |
 | `ClaimServiceTest` | Every claim status transition, coverage limit, future incident date, ownership (SRS 15, 17.7) |
 | `PolicyServiceTest` | Purchase rules, incomplete profile, activation only on full premium, cancel, expiry (SRS 14) |
+| `OtpServiceImplTest` | OTP generation, cooldown, expiry, attempt limits, and send-before-store (FR-AUTH) |
+| `SmtpOtpSenderTest` | SES SMTP delivery and the `OTP_DELIVERY_FAILED` (503) mapping |
+| `SnsOtpSenderTest` | E.164 normalization, the SNS publish payload, and the `OTP_DELIVERY_FAILED` (503) mapping (mocked client, no AWS call) |
+| `CompositeOtpSenderTest` | Multi-channel delivery succeeds when at least one channel works and fails only when all do |
+| `OtpDeliveryConfigTest` | Channel selection: log only, email only, SMS only, or both |
 
 **Integration tests** (full app + MockMvc over HTTP, exercising security filters, validation and the database together):
 
@@ -43,6 +48,7 @@ Vitest + React Testing Library in jsdom. API calls are mocked at the `services/a
 | `App.test.tsx` | Route guards follow the SRS 13 access matrix for anonymous, customer, agent and admin users |
 | `pages/shared/ClaimDetail.test.tsx` | Each role sees exactly the claim actions the lifecycle allows; remarks are required and sent |
 | `pages/admin/Policies.test.tsx` | A real list page: server pagination, server search finds records beyond page 1, cancel refreshes the list |
+| `pages/auth/Login.test.tsx` | Login form validation, unverified-account OTP flow and error rendering |
 
 ## Pagination design
 

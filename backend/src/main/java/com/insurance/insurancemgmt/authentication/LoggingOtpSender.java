@@ -4,8 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Development/test delivery: prints the code to the backend log, exactly like
- * the original simulated delivery.
+ * Development/test delivery: prints the code to the backend log instead of
+ * sending it. Used when neither email nor SMS delivery is enabled.
  */
 public class LoggingOtpSender implements OtpSender {
 

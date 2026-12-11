@@ -15,7 +15,7 @@ The frontend includes a public marketing landing page at `/` (separate from the 
 ### Backend
 - Java 21, Spring Boot 3.3.5, Maven
 - Spring Web, Spring Data JPA, Hibernate
-- MySQL 8.x
+- PostgreSQL 14+
 - Spring Security + JWT (jjwt) + BCrypt
 - Bean Validation
 - Springdoc OpenAPI (Swagger)
@@ -80,18 +80,18 @@ insurance-claim-management software/
 - **Java 21** (JDK 21)
 - **Maven 3.x**
 - **Node.js 18+** and **npm**
-- **MySQL 8.x** running locally (default `root` / `root` in `application.properties`; override with environment variables)
+- **PostgreSQL 14+** running locally (default `postgres` / `postgres` in `application.properties`; override with environment variables)
 
-> **Note:** MySQL must be running before the backend starts. The app creates the `insurance_db` database if it does not exist and applies the schema automatically (`ddl-auto=update`).
+> **Note:** PostgreSQL must be running before the backend starts. Create the database once with `createdb insurance_db` (PostgreSQL does **not** auto-create databases); the schema is applied automatically (`ddl-auto=update`).
 
 ## Database Setup
 
-1. Install MySQL 8.x locally.
-2. Create a database (e.g., `insurance_db`).
-3. Copy `.env.example` to `backend/.env` (or edit `backend/src/main/resources/application.properties`) and set:
-   - `SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/insurance_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`
-   - `SPRING_DATASOURCE_USERNAME=your_mysql_user`
-   - `SPRING_DATASOURCE_PASSWORD=your_mysql_password`
+1. Install PostgreSQL 14+ locally.
+2. Create the database once (PostgreSQL will not create it automatically): `createdb insurance_db` (or `CREATE DATABASE insurance_db;` in `psql`).
+3. Set these as environment variables (or edit `backend/src/main/resources/application.properties`):
+   - `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/insurance_db`
+   - `SPRING_DATASOURCE_USERNAME=your_postgres_user`
+   - `SPRING_DATASOURCE_PASSWORD=your_postgres_password`
    - `JWT_SECRET=a-secure-random-secret-at-least-32-chars`
    - `CORS_ALLOWED_ORIGINS=http://localhost:5173`
 
@@ -111,7 +111,7 @@ On startup, a `DatabaseSeeder` (CommandLineRunner) inserts demo users, products,
 
 Demo products: Health, Motor, Life, Travel insurance (with multiple plans each).
 
-Sign in with either the email address or the registered mobile number. Demo accounts are pre-verified. New registrations and any existing unverified account must complete the 6-digit OTP sent to the account's email address before a session is issued; there is no skip option. By default the code is written to the backend log; set the AWS SES SMTP variables below to have it emailed.
+Sign in with either the email address or the registered mobile number. Demo accounts are pre-verified. New registrations and any existing unverified account must complete the 6-digit OTP — emailed by default, or also sent by SMS when enabled — before a session is issued; there is no skip option. By default the code is written to the backend log; set the AWS SES SMTP variables below to have it emailed, or the SNS variables to also send it by SMS.
 
 ## Running the Application
 
@@ -153,6 +153,29 @@ MAIL_PASSWORD=your-ses-smtp-password
 
 `MAIL_HOST` defaults to `email-smtp.${AWS_SES_REGION}.amazonaws.com` and `MAIL_PORT` to `587` (STARTTLS). Override `MAIL_HOST` directly to use a different region or any other SMTP provider. If delivery fails, the API returns `503 OTP_DELIVERY_FAILED` instead of silently claiming the code was sent.
 
+#### OTP SMS delivery (AWS SNS, optional)
+
+SMS is an additional delivery channel, not a replacement for email and not an independent phone-verification flow: the same 6-digit code is sent, and verifying it still marks both the email and mobile number as verified. It is disabled by default (`app.otp.sms.enabled=false`), so no SDK client is created and no SMS is sent until it is enabled.
+
+SMS uses AWS SDK v2 (`software.amazon.awssdk:sns`). To enable it:
+
+1. Create an IAM user or role with `sns:Publish` permission and export its credentials as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (or use an instance role/profile). The SDK reads these directly.
+2. Set:
+
+```bash
+OTP_SMS_ENABLED=true
+AWS_SNS_REGION=us-east-1
+OTP_SMS_TYPE=Transactional
+# Optional: alphanumeric sender ID, where the destination country supports it
+OTP_SMS_SENDER_ID=
+# Optional: country code used for stored numbers that have none, e.g. 91 for India
+OTP_SMS_DEFAULT_COUNTRY_CODE=
+```
+
+The mobile number must be E.164 (`+919876543210`). With `OTP_SMS_DEFAULT_COUNTRY_CODE=91`, a stored local number such as `9876543210` is converted automatically. A number that cannot be converted fails with `503 OTP_DELIVERY_FAILED` instead of being silently dropped.
+
+**Caveats:** SNS charges per SMS and has no SES-style sandbox simulator; sender-ID support and registration rules vary by country (India requires DLT registration). When both email and SMS are enabled, the code is sent on both channels and the request succeeds if at least one delivers; it fails with `503 OTP_DELIVERY_FAILED` only when both fail. Demo numbers such as `+1-555-0001` are format-valid but are not real recipients, so a real AWS account is required to confirm delivery.
+
 ### Frontend
 ```bash
 cd "insurance-claim-management software/frontend"
@@ -189,7 +212,7 @@ OpenAPI docs: `http://localhost:8080/v3/api-docs`
 
 ## Out of Scope (per SRS)
 
-Real payment gateways, real KYC, email/SMS notifications, cloud document storage, AI fraud detection, microservices, Docker/Kubernetes, real underwriting, policy renewal automation, refund processing, claim settlement bank transfers.
+Real payment gateways, real KYC, general notification emails/SMS beyond the verification OTP, cloud document storage, AI fraud detection, microservices, Docker/Kubernetes, real underwriting, policy renewal automation, refund processing, claim settlement bank transfers.
 
 ## Future Scope (Documented, Not Implemented)
 
@@ -206,12 +229,12 @@ The project is verified end to end against the SRS:
 - **Edge cases:** failed/partial payments, cancelled/expired policies, duplicate references, coverage limits, customer data isolation, inactive plan/product guards, soft-deleted users.
 - **Frontend:** every admin/agent/customer page renders without console errors, and the main UI flows (admin decision, policy cancellation, agent payment recording, customer registration/purchase/payment/claim, product/plan CRUD, landing-page CTAs) are exercised in a headless browser.
 
-`backend/src/test` is reserved for additional automated tests; the suite above is run against a live backend and MySQL instance.
+Automated coverage lives in `backend/src/test` (133 tests) and `frontend/src` (78 Vitest tests); see `docs/TESTING.md`. The manual end-to-end checks above are run against a live backend and PostgreSQL instance.
 
 See `docs/SRS_COMPLIANCE.md` for the acceptance-criteria and exception mapping.
 
 ## Limitations
 
-- MySQL must be installed and running separately.
+- PostgreSQL must be installed and running separately.
 - Document upload is simulated (document references only, no actual file storage).
-- Forgot-password is omitted (no email system per SRS).
+- Forgot-password is omitted (not in the SRS; the verification OTP is used only for account verification).

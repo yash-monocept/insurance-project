@@ -39,6 +39,7 @@ target/
 /mvnw.cmd
 /mvnw.bat
 /.mvn/
+effective-pom
 
 # --- Node / React / Vite ---
 node_modules/

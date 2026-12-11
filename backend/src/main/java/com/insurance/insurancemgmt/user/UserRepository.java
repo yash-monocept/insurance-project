@@ -23,7 +23,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     java.util.List<User> findByRole(User.Role role);
 
-    boolean existsByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByMobileNumber(String mobileNumber);
 

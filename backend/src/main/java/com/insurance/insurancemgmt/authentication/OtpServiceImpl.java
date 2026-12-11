@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Codes are kept in memory (lost on restart). Delivery is delegated to an
  * {@link OtpSender}: the default logs the code for local development, while a
- * configured environment sends it by email.</p>
+ * configured environment sends it by email and/or SMS.</p>
  */
 @Service
 public class OtpServiceImpl implements OtpService {

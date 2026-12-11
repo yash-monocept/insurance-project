@@ -84,7 +84,7 @@ These extend the SRS without removing or weakening any requirement:
 
 ## 5. How to Verify
 
-1. Start MySQL, the backend (`mvn spring-boot:run`), and the frontend (`npm run dev`).
+1. Start PostgreSQL, the backend (`mvn spring-boot:run`), and the frontend (`npm run dev`).
 2. Open `http://localhost:5173/` for the landing page.
 3. Sign in with a demo account:
 

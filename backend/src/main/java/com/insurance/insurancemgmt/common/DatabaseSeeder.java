@@ -76,16 +76,37 @@ public class DatabaseSeeder {
      * updated_by_user_id once at startup. Harmless on a fresh schema.
      */
     private void backfillClaimHistoryUsers(JdbcTemplate jdbcTemplate) {
+        // Fresh schemas only have updated_by_user_id; the legacy text column
+        // exists only on databases created before the User relation. Without
+        // this guard the UPDATE would fail on every PostgreSQL start.
+        if (!legacyUpdatedByColumnExists(jdbcTemplate)) {
+            return;
+        }
         try {
             int updated = jdbcTemplate.update(
-                    "UPDATE claim_status_history h JOIN users u ON u.email = h.updated_by " +
-                    "SET h.updated_by_user_id = u.id " +
-                    "WHERE h.updated_by_user_id IS NULL AND h.updated_by IS NOT NULL");
+                    "UPDATE claim_status_history " +
+                    "SET updated_by_user_id = (SELECT u.id FROM users u " +
+                    "WHERE u.email = claim_status_history.updated_by) " +
+                    "WHERE updated_by_user_id IS NULL AND updated_by IS NOT NULL");
             if (updated > 0) {
                 System.out.println("Backfilled " + updated + " claim history user references.");
             }
         } catch (Exception ex) {
             System.out.println("Claim history user backfill skipped: " + ex.getMessage());
+        }
+    }
+
+    /** Portable across PostgreSQL and the H2 test database. */
+    private boolean legacyUpdatedByColumnExists(JdbcTemplate jdbcTemplate) {
+        try {
+            Long count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.columns " +
+                    "WHERE LOWER(table_name) = 'claim_status_history' " +
+                    "AND LOWER(column_name) = 'updated_by'",
+                    Long.class);
+            return count != null && count > 0;
+        } catch (Exception ex) {
+            return false;
         }
     }
 

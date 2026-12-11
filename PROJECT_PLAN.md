@@ -7,7 +7,7 @@ Frontend: Vite production build succeeds (~987 kB JS)
 Documentation: README, architecture, database schema, future scope all written
 
 ## Technology Stack
-- Backend: Java 21, Spring Boot 3.3.5, Spring Data JPA, Hibernate, MySQL 8, Spring Security, JWT (jjwt), BCrypt, Springdoc OpenAPI, SLF4J
+- Backend: Java 21, Spring Boot 3.3.5, Spring Data JPA, Hibernate, PostgreSQL, Spring Security, JWT (jjwt), BCrypt, Springdoc OpenAPI, SLF4J
 - Frontend: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix), React Router, Axios, TanStack Query, React Hook Form, Zod, Lucide React, Recharts, Sonner
 
 ## What Was Built (All SRS Modules)
@@ -26,9 +26,9 @@ Documentation: README, architecture, database schema, future scope all written
 13. Full React frontend with role-based navigation and pages
 
 ## Out of Scope (per SRS, NOT built)
-Real payment gateway, KYC, email/SMS, cloud document storage, AI fraud detection,
-microservices, Docker/Kubernetes, real underwriting, renewal automation, refunds,
-claim settlement bank transfers.
+Real payment gateway, KYC, general notification email/SMS beyond the verification OTP,
+cloud document storage, AI fraud detection, microservices, Docker/Kubernetes, real
+underwriting, renewal automation, refunds, claim settlement bank transfers.
 
 ## Future Scope (Documented, NOT implemented)
 External partner integration (Axis Bank, YBL Bank) via integration layer +
@@ -36,7 +36,7 @@ microservices — see docs/future-scope/FUTURE_MICROSERVICES_INTEGRATION.md
 
 ## Prerequisites to Run
 - Java 21, Maven, Node.js/npm
-- MySQL 8.x (must be installed separately; not in this environment)
+- PostgreSQL 14+ (must be installed separately; not in this environment)
 - See README.md and .env.example for configuration
 
 ## Demo Credentials

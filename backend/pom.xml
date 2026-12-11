@@ -21,7 +21,8 @@
     <properties>
         <java.version>21</java.version>
         <springdoc.openapi.starter.version>2.5.0</springdoc.openapi.starter.version>
-        <mysql.version>8.4.0</mysql.version>
+        <!-- Spring Boot does not manage the AWS SDK, so pin it explicitly. -->
+        <aws.sdk.version>2.60.2</aws.sdk.version>
     </properties>
 
     <dependencies>
@@ -51,12 +52,37 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
-
-        <!-- MySQL Connector -->
+        <!-- Optional SMS delivery for OTP codes through Amazon SNS. The SDK is
+             only used when app.otp.sms.enabled=true; no AWS call is made
+             otherwise. Credentials come from the SDK's default provider chain. -->
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
-            <version>${mysql.version}</version>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sns</artifactId>
+            <version>${aws.sdk.version}</version>
+            <exclusions>
+                <!-- Use the lightweight URL-connection client below. The default
+                     Apache 5 client expects a newer httpclient5 than Spring Boot
+                     manages, and the async Netty client is unused here. -->
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache5-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>${aws.sdk.version}</version>
+        </dependency>
+
+        <!-- PostgreSQL Driver -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 

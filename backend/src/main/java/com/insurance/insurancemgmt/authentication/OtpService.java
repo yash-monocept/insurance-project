@@ -7,8 +7,8 @@ import com.insurance.insurancemgmt.authentication.dto.OtpSentResponse;
  *
  * <p>Keeping this as an interface lets the rest of the application depend on
  * the behaviour (send a code, verify a code) instead of the in-memory
- * implementation. A future SMS/email gateway implementation can replace
- * {@link OtpServiceImpl} without touching {@link AuthServiceImpl}.</p>
+ * implementation, while {@link OtpDeliveryConfig} chooses how the code is
+ * delivered.</p>
  */
 public interface OtpService {
 

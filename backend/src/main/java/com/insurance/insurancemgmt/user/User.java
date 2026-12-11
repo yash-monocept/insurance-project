@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
 @Table(name = "users", uniqueConstraints = @UniqueConstraint(columnNames = "email"))
@@ -71,7 +72,7 @@ public class User {
                 LocalDateTime createdDate, LocalDateTime updatedDate) {
         this.id = id;
         this.fullName = fullName;
-        this.email = email;
+        this.email = normalizeEmail(email);
         this.password = password;
         this.mobileNumber = mobileNumber;
         this.role = role;
@@ -87,7 +88,18 @@ public class User {
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public void setEmail(String email) { this.email = normalizeEmail(email); }
+
+    /**
+     * Emails are stored lower-case so PostgreSQL's case-sensitive unique
+     * constraint behaves like the previous case-insensitive collation did.
+     * Without this, {@code Alice@x.com} and {@code alice@x.com} could both
+     * register and then break login (the case-insensitive lookup would match
+     * two rows).
+     */
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
     public String getMobileNumber() { return mobileNumber; }

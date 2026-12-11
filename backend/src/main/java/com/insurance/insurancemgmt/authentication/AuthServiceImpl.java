@@ -70,20 +70,21 @@ public class AuthServiceImpl implements AuthService {
     /** Step 1 of sign-up: validate, remember the details, and send an OTP. */
     @Override
     public OtpSentResponse register(RegisterRequest request) {
-        requireUniqueContacts(request.email(), request.mobileNumber());
+        String email = User.normalizeEmail(request.email());
+        requireUniqueContacts(email, request.mobileNumber());
         purgeStalePendingRegistrations();
 
         // Starting over (e.g. a typo in the mobile number) replaces the earlier attempt.
-        otpService.discard(OtpService.Purpose.REGISTRATION, request.email());
-        pendingRegistrations.put(pendingKey(request.email()), new PendingRegistration(
+        otpService.discard(OtpService.Purpose.REGISTRATION, email);
+        pendingRegistrations.put(pendingKey(email), new PendingRegistration(
                 request.fullName(),
-                request.email(),
+                email,
                 passwordEncoder.encode(request.password()),
                 request.mobileNumber(),
                 LocalDateTime.now()));
 
-        log.info("Registration pending OTP verification: email={}", request.email());
-        return otpService.generateAndSend(OtpService.Purpose.REGISTRATION, request.email(), request.mobileNumber());
+        log.info("Registration pending OTP verification: email={}", email);
+        return otpService.generateAndSend(OtpService.Purpose.REGISTRATION, email, request.mobileNumber());
     }
 
     /** Step 2 of sign-up: check the OTP, then create the (already verified) account. */
@@ -199,7 +200,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void requireUniqueContacts(String email, String mobileNumber) {
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("Email already registered: " + email);
         }
         if (userRepository.existsByMobileNumber(mobileNumber)) {

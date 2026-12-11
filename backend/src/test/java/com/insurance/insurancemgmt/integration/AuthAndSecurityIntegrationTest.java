@@ -201,6 +201,16 @@ class AuthAndSecurityIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void duplicateEmailIsRejectedCaseInsensitively() throws Exception {
+        String email = registerCustomer();
+        send(post("/api/auth/register"), null, Map.of(
+                "fullName", "Again", "email", email.toUpperCase(java.util.Locale.ROOT),
+                "password", "Secret@123", "mobileNumber", uniqueMobile()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorType").value("DUPLICATE_RESOURCE"));
+    }
+
+    @Test
     void registrationValidationFailuresReturnStructured400() throws Exception {
         send(post("/api/auth/register"), null, Map.of(
                 "fullName", "", "email", "not-an-email", "password", "short", "mobileNumber", "abc"))

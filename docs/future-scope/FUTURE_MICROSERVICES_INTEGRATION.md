@@ -44,7 +44,7 @@ The following architecture is planned for a later phase to allow external partne
       +------------------------------------+
                    |
                    v
-               MYSQL DATABASE
+               POSTGRESQL DATABASE
 ```
 
 **The future-state diagram above is NOT IMPLEMENTED in the current codebase.**

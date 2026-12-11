@@ -68,7 +68,7 @@ public class UserService {
     }
 
     public UserResponse createAgent(AgentCreationRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        if (userRepository.existsByEmailIgnoreCase(request.email())) {
             throw new DuplicateResourceException("Email already registered: " + request.email());
         }
         if (userRepository.existsByMobileNumber(request.mobileNumber())) {

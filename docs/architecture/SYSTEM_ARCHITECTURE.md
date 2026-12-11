@@ -50,7 +50,7 @@ React SPA with:
 
 ### Data Flow
 
-Client (React) → Axios (with JWT) → Spring Controller → Service (business rules) → JPA Repository → MySQL
+Client (React) → Axios (with JWT) → Spring Controller → Service (business rules) → JPA Repository → PostgreSQL
 
 ### Deployment
 
@@ -76,5 +76,5 @@ External partner clients (Axis Bank, YBL Bank) would connect via a future **Inte
  Controller Service Repository ...
    |         |         |         |
    v         v         v         v
-   MYSQL DATABASE (insurance_db)
+   POSTGRESQL DATABASE (insurance_db)
 ```

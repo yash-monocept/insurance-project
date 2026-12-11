@@ -10,11 +10,9 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { getMyProfile, updateCustomerProfile } from "@/services/api"
 import { Edit2, CheckCircle } from "lucide-react"
-import { useAuth } from "@/context/AuthContext"
 
 export default function CustomerProfile() {
   const { toast } = useToast()
-  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [form, setForm] = useState({ dateOfBirth: "", address: "", city: "", state: "", pinCode: "", nomineeName: "", nomineeRelation: "" })
   const [editing, setEditing] = useState(false)
