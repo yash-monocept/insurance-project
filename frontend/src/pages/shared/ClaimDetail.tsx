@@ -19,6 +19,7 @@ import {
   reviewClaim,
 } from "@/services/api"
 import { ArrowLeft, FileText } from "lucide-react"
+import ClaimSurveyPanel from "@/components/integration/ClaimSurveyPanel"
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -220,6 +221,8 @@ export default function ClaimDetail({ backTo = "/admin/claims" }: { backTo?: str
               </CardContent>
             </Card>
           )}
+
+          <ClaimSurveyPanel claim={claim} />
 
           <Card>
             <CardHeader><CardTitle>Status History</CardTitle></CardHeader>

@@ -1,6 +1,7 @@
 package com.insurance.insurancemgmt.common.dto;
 
 public record AuthResponse(
+        Long id,
         String token,
         String tokenType,
         String email,

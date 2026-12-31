@@ -110,6 +110,8 @@ export interface ClaimStatusHistory {
 }
 
 export interface AuthResponse {
+  /** Database id of the signed-in user; used as the envelope actor id. */
+  id?: number
   token: string
   tokenType: string
   email: string
@@ -147,4 +149,103 @@ export interface ClaimDocumentResponse {
 
 export interface DashboardData {
   [key: string]: any
+}
+
+// ---------- Partner integration (M7/M9/M10) ----------
+
+export type IntegrationStatus =
+  | "RECEIVED"
+  | "VALIDATED"
+  | "SUBMITTED"
+  | "AWAITING_CALLBACK"
+  | "CALLBACK_RECEIVED"
+  | "APPLIED"
+  | "COMPLETED"
+  | "FAILED"
+  | "TIMED_OUT"
+  | "DEAD_LETTERED"
+
+export interface IntegrationTimelineEntry {
+  changedAt: string
+  previousStatus: IntegrationStatus | null
+  newStatus: IntegrationStatus
+  reason?: string | null
+}
+
+export interface IntegrationRequestStatus {
+  correlationId: string
+  partnerCode: string
+  messageType: string
+  status: IntegrationStatus
+  partnerReference?: string | null
+  failureCode?: string | null
+  failureMessage?: string | null
+  createdAt: string
+  updatedAt: string
+  completedAt?: string | null
+  timeline: IntegrationTimelineEntry[]
+}
+
+export interface IntegrationSubmitResponse {
+  correlationId: string
+  status: IntegrationStatus
+  partnerReference?: string | null
+}
+
+export interface IntegrationRecoveryResponse {
+  newCorrelationId: string
+  originalCorrelationId: string
+  status: string
+  partnerReference?: string | null
+}
+
+export interface IntegrationDlqEntry {
+  correlationId: string
+  partnerCode: string
+  messageType: string
+  status: IntegrationStatus
+  failureCode?: string | null
+  failureMessage?: string | null
+  updatedAt: string
+  completedAt?: string | null
+}
+
+export interface ClaimSurveyVehicle {
+  registrationNumber: string
+  make: string
+  model: string
+  manufactureYear?: number
+}
+
+export interface ClaimSurveyPayload {
+  claimNumber: string
+  policyNumber: string
+  incidentDate: string
+  surveyType: "MOTOR_DAMAGE_ASSESSMENT" | "MOTOR_THEFT_INVESTIGATION"
+  vehicle: ClaimSurveyVehicle
+  incidentLocation?: { city: string; state?: string }
+  claimAmount: { amount: string; currency: string }
+  contact?: { name?: string; mobile?: string; email?: string }
+}
+
+export interface ClaimSurveyEnvelope {
+  header: {
+    messageId: string
+    correlationId: string
+    causationId: null
+    messageType: "CLAIM.SURVEY.REQUEST"
+    schemaVersion: "1.0"
+    timestamp: string
+    source: "INSURANCE_MS"
+    target: string
+    idempotencyKey: string
+  }
+  request: {
+    metadata: {
+      source: "CUSTOMER_PORTAL" | "AGENT_PORTAL" | "ADMIN_PORTAL"
+      company: string
+      actor: { type: "USER"; id: string; role: string }
+    }
+    payload: ClaimSurveyPayload
+  }
 }

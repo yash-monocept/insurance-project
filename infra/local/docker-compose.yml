@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  elasticmq:
+    image: softwaremill/elasticmq-native:1.3.0
+    container_name: insurance-elasticmq
+    ports:
+      - "9324:9324"
+    volumes:
+      - ./elasticmq.conf:/opt/elasticmq.conf:ro
+    command: ["-Dconfig.file=/opt/elasticmq.conf"]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9324/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

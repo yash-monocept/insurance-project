@@ -13,6 +13,8 @@ vi.mock("@/services/api", () => ({
   reviewClaim: vi.fn(),
   recommendClaim: vi.fn(),
   decideClaim: vi.fn(),
+  submitClaimSurvey: vi.fn(),
+  getIntegrationRequestStatus: vi.fn(),
 }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }))
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))

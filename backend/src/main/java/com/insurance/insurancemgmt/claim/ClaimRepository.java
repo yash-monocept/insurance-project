@@ -18,6 +18,13 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 
     boolean existsByClaimNumber(String claimNumber);
 
+    /**
+     * Resolves the owning user id for a claim without loading its lazy policy
+     * and customer graph. Used by integration request ownership checks (M10).
+     */
+    @Query("SELECT c.policy.customer.user.id FROM Claim c WHERE c.claimNumber = :claimNumber")
+    Optional<Long> findCustomerUserIdByClaimNumber(@Param("claimNumber") String claimNumber);
+
     Page<Claim> findByPolicyCustomerId(Long customerId, Pageable pageable);
 
     @Query("SELECT c FROM Claim c " +

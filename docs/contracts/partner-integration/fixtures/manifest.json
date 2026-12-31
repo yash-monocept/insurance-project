@@ -1,0 +1,114 @@
+{
+  "contract": "partner-integration",
+  "schemaVersion": "1.0",
+  "schemas": {
+    "envelope": "schemas/envelope.v1.schema.json",
+    "claim-survey-request": "schemas/claim-survey-request.v1.schema.json",
+    "claim-survey-result": "schemas/claim-survey-result.v1.schema.json",
+    "error-response": "schemas/error-response.v1.schema.json"
+  },
+  "fixtures": [
+    {
+      "file": "valid/claim-survey-request.valid.json",
+      "schema": "claim-survey-request",
+      "valid": true,
+      "errorCode": null
+    },
+    {
+      "file": "valid/claim-survey-result.valid.json",
+      "schema": "claim-survey-result",
+      "valid": true,
+      "errorCode": null
+    },
+    {
+      "file": "valid/claim-survey-result-failed.valid.json",
+      "schema": "claim-survey-result",
+      "valid": true,
+      "errorCode": null
+    },
+    {
+      "file": "valid/error-response.valid.json",
+      "schema": "error-response",
+      "valid": true,
+      "errorCode": null
+    },
+    {
+      "file": "invalid/missing-correlation-id.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/missing-metadata-source.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/unknown-root-field.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/invalid-message-type-format.json",
+      "schema": "envelope",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/unknown-message-type.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "UNKNOWN_MESSAGE_TYPE"
+    },
+    {
+      "file": "invalid/unsupported-schema-version.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "UNSUPPORTED_SCHEMA_VERSION"
+    },
+    {
+      "file": "invalid/invalid-idempotency-key.json",
+      "schema": "envelope",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/invalid-timestamp.json",
+      "schema": "envelope",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/payload-missing-claim-number.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "PAYLOAD_INVALID"
+    },
+    {
+      "file": "invalid/payload-amount-as-number.json",
+      "schema": "claim-survey-request",
+      "valid": false,
+      "errorCode": "PAYLOAD_INVALID"
+    },
+    {
+      "file": "invalid/result-completed-missing-assessment.json",
+      "schema": "claim-survey-result",
+      "valid": false,
+      "errorCode": "PAYLOAD_INVALID"
+    },
+    {
+      "file": "invalid/result-missing-causation-id.json",
+      "schema": "claim-survey-result",
+      "valid": false,
+      "errorCode": "INVALID_ENVELOPE"
+    },
+    {
+      "file": "invalid/error-unknown-code.json",
+      "schema": "error-response",
+      "valid": false,
+      "errorCode": "INTERNAL_ERROR"
+    }
+  ]
+}

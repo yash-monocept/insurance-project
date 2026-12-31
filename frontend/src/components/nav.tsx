@@ -40,6 +40,7 @@ export const navItems = (role: string): NavItem[] => {
     { title: "Payments", href: "/admin/payments", icon: "CreditCard" },
     { title: "Claims", href: "/admin/claims", icon: "ClipboardList" },
     { title: "Reports", href: "/admin/reports", icon: "BarChart3" },
+    { title: "Integration DLQ", href: "/admin/integration/dlq", icon: "AlertTriangle" },
     { title: "Profile", href: "/admin/profile", icon: "User" },
   ]
 

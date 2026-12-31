@@ -1,0 +1,13 @@
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_ENVELOPE",
+    "message": "Request envelope failed validation",
+    "retryable": false,
+    "correlationId": "6f1d2c3b-4a59-4e7b-8c0d-1e2f3a4b5c6d",
+    "details": [
+      { "field": "header.correlationId", "issue": "must be a valid UUID" }
+    ]
+  },
+  "timestamp": "2026-12-30T10:15:30Z"
+}

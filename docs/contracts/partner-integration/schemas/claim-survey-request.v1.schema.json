@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.insurance.local/partner-integration/v1/claim-survey-request.v1.schema.json",
+  "title": "CLAIM.SURVEY.REQUEST v1.0 (reference profile)",
+  "description": "MS -> partner request to perform a motor claim survey. Envelope from envelope.v1.schema.json plus the payload constraints below.",
+  "allOf": [
+    { "$ref": "envelope.v1.schema.json" },
+    {
+      "properties": {
+        "header": {
+          "properties": {
+            "messageType": { "const": "CLAIM.SURVEY.REQUEST" },
+            "schemaVersion": { "const": "1.0" },
+            "source": { "const": "INSURANCE_MS" }
+          }
+        },
+        "request": {
+          "properties": {
+            "metadata": {
+              "properties": {
+                "source": {
+                  "enum": ["CUSTOMER_PORTAL", "AGENT_PORTAL", "ADMIN_PORTAL", "INSURANCE_MS"]
+                }
+              }
+            },
+            "payload": { "$ref": "#/$defs/payload" }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimNumber",
+        "policyNumber",
+        "incidentDate",
+        "surveyType",
+        "vehicle",
+        "claimAmount"
+      ],
+      "properties": {
+        "claimNumber": {
+          "type": "string",
+          "pattern": "^CLM-[A-Za-z0-9-]{1,40}$",
+          "examples": ["CLM-2026-000123"]
+        },
+        "policyNumber": {
+          "type": "string",
+          "pattern": "^POL-[A-Za-z0-9-]{1,40}$",
+          "examples": ["POL-2026-000456"]
+        },
+        "incidentDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "examples": ["2026-12-01"]
+        },
+        "surveyType": {
+          "enum": ["MOTOR_DAMAGE_ASSESSMENT", "MOTOR_THEFT_INVESTIGATION"]
+        },
+        "vehicle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["registrationNumber", "make", "model"],
+          "properties": {
+            "registrationNumber": {
+              "type": "string",
+              "pattern": "^[A-Z0-9-]{4,20}$",
+              "examples": ["KA01AB1234"]
+            },
+            "make": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "model": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "manufactureYear": { "type": "integer", "minimum": 1900, "maximum": 2100 }
+          }
+        },
+        "incidentLocation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["city"],
+          "properties": {
+            "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "state": { "type": "string", "minLength": 2, "maxLength": 80 }
+          }
+        },
+        "claimAmount": { "$ref": "#/$defs/money" },
+        "contact": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "mobile": { "type": "string", "pattern": "^\\+?[0-9]{7,15}$" },
+            "email": {
+              "type": "string",
+              "format": "email",
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+              "maxLength": 254
+            }
+          }
+        }
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,11})\\.[0-9]{2}$",
+          "description": "Decimal string, two fraction digits, no floating point.",
+          "examples": ["85000.00"]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "examples": ["INR"]
+        }
+      }
+    }
+  }
+}

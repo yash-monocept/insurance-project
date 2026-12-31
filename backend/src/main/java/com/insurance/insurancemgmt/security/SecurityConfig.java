@@ -67,6 +67,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Observability (M11): liveness/readiness public, metrics ADMIN only.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Role-based access
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/agent/**").hasAnyRole("ADMIN", "AGENT")
@@ -85,6 +88,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/plans/*/status").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/policies/issue").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers(HttpMethod.PATCH, "/api/policies/*/cancel").hasAnyRole("ADMIN", "AGENT")
+                        // Partner integration UI-facing endpoints (M5/M9).
+                        .requestMatchers("/api/integration/**").hasAnyRole("ADMIN", "AGENT", "CUSTOMER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

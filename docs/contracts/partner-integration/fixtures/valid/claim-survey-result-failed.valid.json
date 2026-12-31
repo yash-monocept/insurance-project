@@ -1,0 +1,26 @@
+{
+  "header": {
+    "messageId": "3d4e5f60-7182-4c93-ad04-b5c6d7e8f901",
+    "correlationId": "7a2e3d4c-5b60-4f8c-9d1e-2f3a4b5c6d7e",
+    "causationId": "4e5f6071-8293-4da4-be15-c6d7e8f90123",
+    "messageType": "CLAIM.SURVEY.RESULT",
+    "schemaVersion": "1.0",
+    "timestamp": "2026-12-30T11:20:00Z",
+    "source": "XBANK",
+    "target": "INSURANCE_MS",
+    "idempotencyKey": "xbank:survey-result:XB-SURV-7782"
+  },
+  "request": {
+    "metadata": {
+      "source": "XBANK_CALLBACK",
+      "company": "XBANK",
+      "actor": { "type": "SERVICE", "id": "XBANK:CALLBACK", "role": "PARTNER" }
+    },
+    "payload": {
+      "claimNumber": "CLM-2026-000124",
+      "partnerReference": "XB-SURV-7782",
+      "surveyStatus": "FAILED",
+      "failureReason": "Vehicle could not be located for inspection."
+    }
+  }
+}

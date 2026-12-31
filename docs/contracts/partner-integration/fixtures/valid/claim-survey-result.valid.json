@@ -1,0 +1,37 @@
+{
+  "header": {
+    "messageId": "2c3d4e5f-6071-4b82-9c93-a4b5c6d7e8f9",
+    "correlationId": "6f1d2c3b-4a59-4e7b-8c0d-1e2f3a4b5c6d",
+    "causationId": "1b2c3d4e-5f60-4a71-8b82-93a4b5c6d7e8",
+    "messageType": "CLAIM.SURVEY.RESULT",
+    "schemaVersion": "1.0",
+    "timestamp": "2026-12-30T11:02:10Z",
+    "source": "XBANK",
+    "target": "INSURANCE_MS",
+    "idempotencyKey": "xbank:survey-result:XB-SURV-7781"
+  },
+  "request": {
+    "metadata": {
+      "source": "XBANK_CALLBACK",
+      "company": "XBANK",
+      "actor": { "type": "SERVICE", "id": "XBANK:CALLBACK", "role": "PARTNER" }
+    },
+    "payload": {
+      "claimNumber": "CLM-2026-000123",
+      "partnerReference": "XB-SURV-7781",
+      "surveyStatus": "COMPLETED",
+      "surveyedAt": "2026-12-30T10:55:00Z",
+      "surveyor": {
+        "name": "R. Menon",
+        "registrationNumber": "SURV-KA-2211"
+      },
+      "assessment": {
+        "repairable": true,
+        "totalLoss": false,
+        "estimatedRepairCost": { "amount": "62000.00", "currency": "INR" },
+        "recommendation": "PARTIAL"
+      },
+      "remarks": "Front bumper and bonnet damage; paint and labour included."
+    }
+  }
+}

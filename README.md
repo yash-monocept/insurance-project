@@ -8,7 +8,7 @@ This system manages the complete lifecycle of insurance products, plans, custome
 
 The frontend includes a public marketing landing page at `/` (separate from the authenticated apps), and role-specific dashboards at `/admin`, `/agent`, and `/customer`.
 
-**Architecture:** Modular monolith (backend) + React SPA (frontend). External partner integration (Axis Bank, YBL Bank, etc.) and microservices are documented as future scope only — NOT implemented.
+**Architecture:** Modular monolith (backend) + React SPA (frontend). Partner integration (X Bank / motor survey reference flow) is complete through M0-M12: contract/envelope, partner registry/config, HMAC auth/trust filter chain, persistence/correlation, outbound client and submit/callback/status/admin endpoints, SQS/DLQ Terraform + Lambda callback bridge, async recovery, submit/pending UI with status polling, observability/alarms/runbook, and hardening (CI, load script, security review, per-partner rollout flag, request body limit, startup validation). It remains behind a disabled-by-default feature flag (`app.integration.enabled=false`). Other external partners (Axis Bank, YBL Bank, etc.) and microservices are documented as future scope only - NOT implemented.
 
 ## Technology Stack
 
@@ -48,6 +48,7 @@ insurance-claim-management software/
 │   │   ├── claim/              # Claims (submit, review, recommend, decide)
 │   │   ├── history/            # Claim status history
 │   │   ├── dashboard/          # Dashboard analytics
+│   │   ├── integration/        # Partner integration M1-M12 (envelope, config, security, persistence, client, web, metrics, recovery)
 │   │   ├── common/             # DTOs, exceptions
 │   │   └── InsuranceApplication.java
 │   └── src/main/resources/
@@ -67,9 +68,17 @@ insurance-claim-management software/
 │   ├── tailwind.config.js
 │   └── vite.config.ts
 ├── docs/
-│   ├── architecture/
-│   ├── api/
-│   └── future-scope/
+│   ├── architecture/           # system architecture, partner integration contract
+│   │   └── adr/                # ADR-0001 … ADR-0007 (M0)
+│   ├── contracts/              # partner integration JSON Schemas + fixtures + validator (M0)
+│   ├── future-scope/
+│   ├── SRS_COMPLIANCE.md
+│   └── runbooks/              # partner integration runbook (M11)
+│   └── security/              # partner integration security review (M12)
+│   └── TESTING.md
+├── loadtest/              # k6 partner-integration load profile + README (M12)
+├── .github/workflows/
+├── ci.yml              # backend/Lambda/contract/frontend CI (M12)
 ├── .env.example
 ├── PROJECT_PLAN.md
 └── README.md
@@ -118,6 +127,9 @@ Sign in with either the email address or the registered mobile number. Demo acco
 ### Backend
 ```bash
 cd "insurance-claim-management software/backend"
+# Edit application.properties or set env vars per loadtest/              # k6 partner-integration load profile + README (M12)
+# Edit application.properties or set env vars per .github/workflows/
+# Edit application.properties or set env vars per ci.yml              # backend/Lambda/contract/frontend CI (M12)
 # Edit application.properties or set env vars per .env.example
 mvn spring-boot:run
 ```
@@ -176,6 +188,39 @@ The mobile number must be E.164 (`+919876543210`). With `OTP_SMS_DEFAULT_COUNTRY
 
 **Caveats:** SNS charges per SMS and has no SES-style sandbox simulator; sender-ID support and registration rules vary by country (India requires DLT registration). When both email and SMS are enabled, the code is sent on both channels and the request succeeds if at least one delivers; it fails with `503 OTP_DELIVERY_FAILED` only when both fail. Demo numbers such as `+1-555-0001` are format-valid but are not real recipients, so a real AWS account is required to confirm delivery.
 
+#### Partner integration (M0-M12, disabled by default)
+
+The X Bank / motor survey integration lives in `integration/` and `frontend/src`, with queue/Lambda/IaC under `infra/`. It is off by default (`app.integration.enabled=false`): integration configuration, security and persistence beans, controllers, the partner security chain, correlation filter, metrics, timeout sweeper and seeding are absent/disabled; JPA entities and repositories remain mapped/registered but no partner or integration row is read or written, no partner row is seeded and no partner is called.
+
+With `INTEGRATION_ENABLED=true` the app:
+
+- validates the contract envelope/payload (`EnvelopeValidator`, stable error codes), upserts configured partners (`PartnerSeeder`, `XBANK` defaulting to WireMock at `http://localhost:8090`), and validates config at startup (`IntegrationConfigurationValidator`: enabled-partner signing secret, valid http(s) base URL, paired key rotation, unique partner codes, Lambda credential);
+- secures `/api/partner/**` with the HMAC-SHA256/timestamp/replay/identity filter chain and `/internal/integration/**` with a Lambda service credential, with bounded request bodies (`INTEGRATION_MAX_REQUEST_BYTES`, default 65536);
+- exposes `POST /api/integration/claim-surveys` (JWT), `GET /api/integration/requests/{correlationId}` (owner/agent/admin), `POST /internal/integration/callbacks`, and ADMIN recovery (`GET /api/admin/integration/dlq`, `POST /api/admin/integration/retry/{id}`, `POST /api/admin/integration/dlq/replay/{id}`);
+- calls the partner with retry/circuit breaker/bulkhead/timeouts, handles callbacks via SQS -> Lambda -> internal endpoint with dedupe/idempotency, and times out stale requests;
+- emits Micrometer metrics (`integration.submit.*`, `integration.callback.*`, `integration.timeouts`, `integration.recovery.requests`, `integration.errors`) and structured logs with correlation ids; `/actuator/health` is public and other actuator endpoints are ADMIN-only;
+- renders the claim survey panel with pending state, exponential-backoff polling, status badge/timeline, and the admin DLQ page in the React UI.
+
+Signing secrets and the Lambda service credential are supplied only through environment variables (never stored in the database; masked in `toString()`). Minimal local example (see `.env.example` for the full list):
+
+```bash
+INTEGRATION_ENABLED=true
+INTEGRATION_MAX_REQUEST_BYTES=65536
+XBANK_ENABLED=true
+XBANK_BASE_URL=http://localhost:8090
+XBANK_CONNECT_TIMEOUT_MS=2000
+XBANK_READ_TIMEOUT_MS=5000
+XBANK_CALLBACK_TIMEOUT_SECONDS=1800
+XBANK_SCHEMA_VERSION=1.0
+XBANK_ACTIVE_KEY_ID=xbank-2026-01
+XBANK_NEXT_KEY_ID=
+XBANK_ACTIVE_KEY_SECRET=
+XBANK_NEXT_KEY_SECRET=
+LAMBDA_SERVICE_KEY_ID=
+LAMBDA_SERVICE_SECRET=
+```
+
+Keep the partner list in one property source (the shipped `application.properties` does) and override values through these env placeholders - Spring Boot replaces, rather than merges, an indexed list from a higher-precedence property source. See `docs/architecture/PARTNER_INTEGRATION.md` for the contract and M0-M12 notes, `docs/runbooks/PARTNER_INTEGRATION_RUNBOOK.md` for operations, and `docs/security/PARTNER_INTEGRATION_SECURITY_REVIEW.md` for the threat model and residual risks.
 ### Frontend
 ```bash
 cd "insurance-claim-management software/frontend"
@@ -220,6 +265,13 @@ External partner integration (Axis Bank, YBL Bank) via a future integration laye
 - `docs/future-scope/FUTURE_MICROSERVICES_INTEGRATION.md`
 - `docs/architecture/SYSTEM_ARCHITECTURE.md`
 
+Partner integration (X Bank / motor survey flow) is complete through **M0-M12** and covered by tests; the feature stays off by default (`INTEGRATION_ENABLED=false`). See:
+- `docs/architecture/PARTNER_INTEGRATION.md` - envelope, flows, error taxonomy, state machine, roadmap, M0-M12 implementation notes
+- `docs/architecture/adr/` - ADR-0001 ... ADR-0007
+- `docs/contracts/partner-integration/` - JSON Schemas, fixtures, `validate_fixtures.py`
+- `docs/runbooks/PARTNER_INTEGRATION_RUNBOOK.md` - alarms, DLQ replay, retry, key rotation, rollback
+- `docs/security/PARTNER_INTEGRATION_SECURITY_REVIEW.md` - threat model, controls, residual risks
+- `loadtest/partner-integration.k6.js` + `loadtest/README.md` - k6 submit/poll load profile
 ## Testing
 
 The project is verified end to end against the SRS:
@@ -229,7 +281,7 @@ The project is verified end to end against the SRS:
 - **Edge cases:** failed/partial payments, cancelled/expired policies, duplicate references, coverage limits, customer data isolation, inactive plan/product guards, soft-deleted users.
 - **Frontend:** every admin/agent/customer page renders without console errors, and the main UI flows (admin decision, policy cancellation, agent payment recording, customer registration/purchase/payment/claim, product/plan CRUD, landing-page CTAs) are exercised in a headless browser.
 
-Automated coverage lives in `backend/src/test` (133 tests) and `frontend/src` (78 Vitest tests); see `docs/TESTING.md`. The manual end-to-end checks above are run against a live backend and PostgreSQL instance.
+Automated coverage lives in `backend/src/test` (**323 tests in 48 suites**), `infra/lambda` (**8 tests in 1 suite**), contract fixtures (**17/17**, validated by `docs/contracts/partner-integration/validate_fixtures.py`) and `frontend/src` (**112 Vitest tests in 13 files**); see `docs/TESTING.md`. CI (`.github/workflows/ci.yml`) runs backend, Lambda, contract-fixture and frontend checks on push/PR. The manual end-to-end checks above are run against a live backend and PostgreSQL instance.
 
 See `docs/SRS_COMPLIANCE.md` for the acceptance-criteria and exception mapping.
 

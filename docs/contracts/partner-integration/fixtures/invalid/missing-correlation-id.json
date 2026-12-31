@@ -1,0 +1,48 @@
+{
+  "header": {
+    "messageId": "1b2c3d4e-5f60-4a71-8b82-93a4b5c6d7e8",
+    "causationId": null,
+    "messageType": "CLAIM.SURVEY.REQUEST",
+    "schemaVersion": "1.0",
+    "timestamp": "2026-12-30T10:15:30Z",
+    "source": "INSURANCE_MS",
+    "target": "XBANK",
+    "idempotencyKey": "survey-req:CLM-2026-000123:1"
+  },
+  "request": {
+    "metadata": {
+      "source": "CUSTOMER_PORTAL",
+      "company": "XBANK",
+      "actor": {
+        "type": "USER",
+        "id": "CUST-42",
+        "role": "CUSTOMER"
+      }
+    },
+    "payload": {
+      "claimNumber": "CLM-2026-000123",
+      "policyNumber": "POL-2026-000456",
+      "incidentDate": "2026-12-01",
+      "surveyType": "MOTOR_DAMAGE_ASSESSMENT",
+      "vehicle": {
+        "registrationNumber": "KA01AB1234",
+        "make": "Maruti",
+        "model": "Swift",
+        "manufactureYear": 2022
+      },
+      "incidentLocation": {
+        "city": "Bengaluru",
+        "state": "KA"
+      },
+      "claimAmount": {
+        "amount": "85000.00",
+        "currency": "INR"
+      },
+      "contact": {
+        "name": "Asha Rao",
+        "mobile": "9876543210",
+        "email": "asha@example.com"
+      }
+    }
+  }
+}

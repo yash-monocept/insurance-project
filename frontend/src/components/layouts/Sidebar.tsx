@@ -16,6 +16,7 @@ import {
   List,
   ClipboardCheck,
   BarChart3,
+  AlertTriangle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { navItems } from "@/components/nav"
@@ -131,6 +132,7 @@ const ICONS: Record<string, React.ComponentType<{ size?: number | string; classN
   List,
   ClipboardCheck,
   BarChart3,
+  AlertTriangle,
 }
 
 function getIcon(name: string | undefined): React.ReactNode {

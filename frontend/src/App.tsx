@@ -23,6 +23,7 @@ import AdminIssuePolicy from "@/pages/admin/IssuePolicy"
 import AdminPayments from "@/pages/admin/Payments"
 import AdminClaims from "@/pages/admin/Claims"
 import AdminReports from "@/pages/admin/Reports"
+import AdminIntegrationDlq from "@/pages/admin/IntegrationDlq"
 import AdminProfile from "@/pages/admin/Profile"
 
 // Agent pages
@@ -145,6 +146,7 @@ function AppInner() {
           <Route path="claims" element={<AdminClaims />} />
           <Route path="claims/:id" element={<ClaimDetail backTo="/admin/claims" />} />
           <Route path="reports" element={<AdminReports />} />
+          <Route path="integration/dlq" element={<AdminIntegrationDlq />} />
           <Route path="profile" element={<AdminProfile />} />
         </Route>
 

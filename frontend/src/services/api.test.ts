@@ -1,7 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { InternalAxiosRequestConfig } from "axios"
 import { AxiosError, AxiosHeaders } from "axios"
-import { api } from "./api"
+import {
+  api,
+  getIntegrationDlq,
+  getIntegrationRequestStatus,
+  replayIntegrationDlq,
+  retryIntegrationRequest,
+  submitClaimSurvey,
+} from "./api"
 
 // The interceptors are the security glue between the SPA and the JWT backend:
 // every request must carry the token, and a 401 must end the session.
@@ -75,4 +82,30 @@ describe("response interceptor", () => {
 
 it("calls the backend through the /api base path proxied by Vite", () => {
   expect(api.defaults.baseURL).toBe("/api")
+})
+
+describe("partner integration API client (M5/M9)", () => {
+  it("submits the envelope to the claim-surveys endpoint", async () => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { success: true } } as any)
+    const envelope = { header: { messageType: "CLAIM.SURVEY.REQUEST" }, request: {} } as any
+
+    await submitClaimSurvey(envelope)
+
+    expect(post).toHaveBeenCalledWith("/integration/claim-surveys", envelope)
+  })
+
+  it("uses the status, DLQ list, retry and replay endpoints", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { success: true } } as any)
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { success: true } } as any)
+
+    await getIntegrationRequestStatus("corr-1")
+    await getIntegrationDlq()
+    await retryIntegrationRequest("corr-1")
+    await replayIntegrationDlq("corr-2")
+
+    expect(get).toHaveBeenNthCalledWith(1, "/integration/requests/corr-1")
+    expect(get).toHaveBeenNthCalledWith(2, "/admin/integration/dlq")
+    expect(post).toHaveBeenNthCalledWith(1, "/admin/integration/retry/corr-1")
+    expect(post).toHaveBeenNthCalledWith(2, "/admin/integration/dlq/replay/corr-2")
+  })
 })

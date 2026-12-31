@@ -252,6 +252,7 @@ public class AuthServiceImpl implements AuthService {
         UserPrincipal principal = UserPrincipal.create(user);
         String token = jwtUtil.generateToken(principal);
         return new AuthResponse(
+                user.getId(),
                 token,
                 "Bearer",
                 user.getEmail(),

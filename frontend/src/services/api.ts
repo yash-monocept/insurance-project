@@ -1,5 +1,13 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios"
-import type { PageResponse } from "@/types"
+import type {
+  ApiResponse,
+  ClaimSurveyEnvelope,
+  IntegrationDlqEntry,
+  IntegrationRecoveryResponse,
+  IntegrationRequestStatus,
+  IntegrationSubmitResponse,
+  PageResponse,
+} from "@/types"
 
 const API_BASE = (import.meta as any).env?.VITE_API_BASE || "/api"
 
@@ -46,6 +54,8 @@ export interface RegisterRequest {
 }
 
 export interface AuthResponse {
+  /** Database id of the signed-in user; used as the envelope actor id. */
+  id?: number
   token: string
   tokenType: string
   email: string
@@ -404,6 +414,22 @@ export const getClaimHistory = (claimId: number, params: any) =>
 
 export const getClaimDocuments = (claimId: number) =>
   api.get<{ data: ClaimDocumentResponse[] }>(`/claims/${claimId}/documents`)
+
+// ---------- Partner integration (M5/M7/M9) ----------
+export const submitClaimSurvey = (envelope: ClaimSurveyEnvelope) =>
+  api.post<ApiResponse<IntegrationSubmitResponse>>("/integration/claim-surveys", envelope)
+
+export const getIntegrationRequestStatus = (correlationId: string) =>
+  api.get<ApiResponse<IntegrationRequestStatus>>(`/integration/requests/${correlationId}`)
+
+export const getIntegrationDlq = () =>
+  api.get<ApiResponse<IntegrationDlqEntry[]>>("/admin/integration/dlq")
+
+export const retryIntegrationRequest = (correlationId: string) =>
+  api.post<ApiResponse<IntegrationRecoveryResponse>>(`/admin/integration/retry/${correlationId}`)
+
+export const replayIntegrationDlq = (correlationId: string) =>
+  api.post<ApiResponse<IntegrationRecoveryResponse>>(`/admin/integration/dlq/replay/${correlationId}`)
 
 // ---------- Dashboard ----------
 export const getAdminDashboard = () =>

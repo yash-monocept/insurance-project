@@ -59,8 +59,10 @@ describe("role-based route guards (SRS 13 access matrix)", { timeout: 15_000 }, 
   it.each([
     ["CUSTOMER", "/admin/users", "/customer/dashboard"],
     ["CUSTOMER", "/agent/claims", "/customer/dashboard"],
+    ["CUSTOMER", "/admin/integration/dlq", "/customer/dashboard"],
     ["AGENT", "/admin/products", "/agent/dashboard"],
     ["AGENT", "/customer/claims/raise", "/agent/dashboard"],
+    ["AGENT", "/admin/integration/dlq", "/agent/dashboard"],
     ["ADMIN", "/customer/policies", "/admin/dashboard"],
   ] as const)("a %s opening %s ends up on their own dashboard", async (role, path, expected) => {
     signInAs(role)
@@ -70,6 +72,7 @@ describe("role-based route guards (SRS 13 access matrix)", { timeout: 15_000 }, 
 
   it.each([
     ["ADMIN", "/admin/users"],
+    ["ADMIN", "/admin/integration/dlq"],
     ["AGENT", "/agent/claims"],
     ["CUSTOMER", "/customer/policies"],
   ] as const)("a %s can open %s", async (role, path) => {
