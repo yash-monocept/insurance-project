@@ -77,8 +77,9 @@ insurance-claim-management software/
 │   └── security/              # partner integration security review (M12)
 │   └── TESTING.md
 ├── loadtest/              # k6 partner-integration load profile + README (M12)
-├── .github/workflows/
-├── ci.yml              # backend/Lambda/contract/frontend CI (M12)
+├── .github/
+│   └── workflows/
+│       └── ci.yml              # backend/Lambda/contracts/frontend CI (M12)
 ├── .env.example
 ├── PROJECT_PLAN.md
 └── README.md
